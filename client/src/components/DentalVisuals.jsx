@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useId } from 'react'
 
 /* ------------------------------------------------------------------
    Settled ring: recent visits split into fully paid and still owing
@@ -83,5 +83,26 @@ export function MonthBars({ points, currentKey = '', onSelect }) {
         ))}
       </div>
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------
+   Clinic pulse waveform (the original Hakim Log graphic, unchanged)
+------------------------------------------------------------------- */
+export function PulseWave() {
+  const gid = `${useId().replace(/[^a-zA-Z0-9_-]/g, '')}-wave`
+  const d = 'M 0 54 H 24 L 32 54 L 40 26 L 48 74 L 57 46 L 64 54 H 96 L 104 54 L 112 34 L 120 66 L 129 48 L 136 54 H 170 L 178 54 L 186 24 L 194 70 L 203 44 L 210 54 H 246 L 254 54 L 262 36 L 270 62 L 279 48 L 286 54 H 340'
+  return (
+    <svg viewBox="0 0 340 90" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#00a9db" stopOpacity="0.1" />
+          <stop offset="45%" stopColor="#1d8bff" />
+          <stop offset="100%" stopColor="#00e5ff" />
+        </linearGradient>
+      </defs>
+      <path d={d} stroke={`url(#${gid})`} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="wave-main" />
+      <path d={d} stroke={`url(#${gid})`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" opacity="0.22" className="wave-glow" />
+    </svg>
   )
 }

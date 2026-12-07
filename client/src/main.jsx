@@ -1,4 +1,4 @@
-import React,{useEffect,useState,useRef,useCallback,lazy,Suspense,useMemo,useLayoutEffect}from'react';import{createRoot}from'react-dom/client';import{createPortal,flushSync}from'react-dom';import{BrowserRouter,useNavigate,useLocation,Routes,Route,Link,Navigate}from'react-router-dom';import{LayoutDashboard,House,Users,UserRoundCog,CalendarDays,Settings,LogOut,Plus,Search,Menu,X,ShieldCheck,LogIn,UserPlus,Mail,Trash2,Edit3,CheckCircle2,ReceiptText,ClipboardList,Database,Send,Download,Upload,RefreshCw,KeyRound,UserCog,Palette,Sun,Moon,Monitor,Bell,Clock,ChevronDown,ChevronLeft,ChevronRight,FileText,Eye,EyeOff,CornerDownLeft,Sparkles,TrendingUp,Activity,BarChart3,Check,Lock,MoreVertical,MoreHorizontal,ChevronsLeft,Timer,HeartPulse,AlertCircle}from'lucide-react';import{api}from'./api';import{ethiopianDate,ETH_MONTHS,ethWeekday,ethMonthLength,ethPrevMonth,ethNextMonth}from'./ethiopian.js';import'./styles.css';import'./orthoflow.css';import'./ios.css';import'./dashboard.css';import{SettledRing,MonthBars}from'./components/DentalVisuals.jsx';import doctorLogo from './assets/aa-logo.svg';import{ToothIcon}from'./components/ToothIcon.jsx';
+import React,{useEffect,useState,useRef,useCallback,lazy,Suspense,useMemo,useLayoutEffect}from'react';import{createRoot}from'react-dom/client';import{createPortal,flushSync}from'react-dom';import{BrowserRouter,useNavigate,useLocation,Routes,Route,Link,Navigate}from'react-router-dom';import{LayoutDashboard,House,Users,UserRoundCog,CalendarDays,Settings,LogOut,Plus,Search,Menu,X,ShieldCheck,LogIn,UserPlus,Mail,Trash2,Edit3,CheckCircle2,ReceiptText,ClipboardList,Database,Send,Download,Upload,RefreshCw,KeyRound,UserCog,Palette,Sun,Moon,Monitor,Bell,Clock,ChevronDown,ChevronLeft,ChevronRight,FileText,Eye,EyeOff,CornerDownLeft,Sparkles,TrendingUp,Activity,BarChart3,Check,Lock,MoreVertical,MoreHorizontal,ChevronsLeft,Timer,HeartPulse,AlertCircle}from'lucide-react';import{api}from'./api';import{ethiopianDate,ETH_MONTHS,ethWeekday,ethMonthLength,ethPrevMonth,ethNextMonth}from'./ethiopian.js';import'./styles.css';import'./orthoflow.css';import'./ios.css';import'./dashboard.css';import{SettledRing,MonthBars,PulseWave}from'./components/DentalVisuals.jsx';import doctorLogo from './assets/aa-logo.svg';import{ToothIcon}from'./components/ToothIcon.jsx';
 const money=n=>`${Number(n||0).toFixed(2)} ETB`;
 const titleCase=v=>String(v||'').replace(/\b[\p{L}]/gu,c=>c.toUpperCase());
 const ethDateSortKey=ethDate=>{const parts=String(ethDate||'').trim().split(/\s+/);if(parts.length<3)return'';const year=Number(parts[parts.length-1]);const day=Number(parts[parts.length-2]);const mi=ETH_MONTHS.indexOf(parts.slice(0,-2).join(' ')||parts[0]);if(!Number.isInteger(year)||!Number.isInteger(day)||mi<0)return'';return`${year}-${String(mi+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`};
@@ -726,12 +726,10 @@ function Dashboard({clinic,doctor}){
   const ethLabel=`${d.ethToday.day} ${d.ethToday.month} ${d.ethToday.year}`;
   const title=doctorTitle(doctor?.name);
 
-  const kpis=[
-    {key:'visits',label:'Visits',value:curVisits,format:v=>Math.round(v).toLocaleString(),detail:rangeLabel,icon:Users,tone:'blue',to:'/patients'},
-    {key:'income',label:'Money made',value:curIncome,format:birr,unit:'ETB',detail:rangeLabel,icon:ReceiptText,tone:'green',to:'/monthly'},
-    {key:'cut',label:"Doctor's cut",value:curCut,format:birr,unit:'ETB',detail:rangeLabel,icon:TrendingUp,tone:'muted',to:'/monthly'},
-    {key:'owed',label:'Outstanding',value:outstanding,format:birr,unit:'ETB',detail:outstanding>0?'Still owed':'All settled',icon:AlertCircle,tone:outstanding>0?'orange':'green',to:'/balances'},
-  ];
+  const shortMoney=v=>{
+    const n=Number(v||0);
+    return n>=1e6?`${(n/1e6).toFixed(1)}M`:n>=1e3?`${(n/1e3).toFixed(1)}k`:String(Math.round(n));
+  };
 
   return <div className="dash">
     <header className="dash-hero">
@@ -746,31 +744,78 @@ function Dashboard({clinic,doctor}){
       <NavTo className="primary dash-add" to="/patients/new"><Plus size={18}/> Add patient</NavTo>
     </header>
 
-    <section className="dash-section" aria-labelledby="pulse-title">
-      <div className="dash-section-head">
-        <h2 id="pulse-title">Clinic pulse</h2>
-        <div className="seg" role="tablist" aria-label="Dashboard range">
-          {RANGES.map(([key,label])=>
-            <button key={key} type="button" role="tab" aria-selected={range===key} className={'seg-btn'+(range===key?' active':'')} onClick={()=>setRange(key)}>{label}</button>
-          )}
-        </div>
-      </div>
-      <div className="pulse-metrics stagger">
-        {kpis.map(k=>
-          <button type="button" key={k.key} className={'pulse-metric kpi-'+k.key} onClick={()=>go(k.to)} title={`Open ${k.to==='/'?'home':k.to.slice(1)}`}>
-            <span className={'pm-icon tone-'+k.tone}><k.icon size={22}/></span>
-            <span className="pm-copy">
-              <small>{k.label}</small>
-              <b><CountUp value={Number(k.value||0)} format={k.format}/>{k.unit&&<em> {k.unit}</em>}</b>
-              <span className="pm-detail">{k.detail}</span>
-            </span>
-            <ChevronRight size={18} className="card-chevron"/>
+    <div className="dash-row lead">
+      <section className="dash-panel pulse-panel">
+        <header className="dash-panel-head">
+          <div>
+            <h2>Clinic pulse</h2>
+            <p className="dph-sub">Operational health, {rangeLabel.toLowerCase()}</p>
+          </div>
+          <div className="dph-side">
+            <select className="dash-range" value={range} onChange={e=>setRange(e.target.value)} aria-label="Dashboard range">
+              <option value="today">Today</option>
+              <option value="week">Last 7 days</option>
+              <option value="eth_month">This month</option>
+              <option value="all">All time</option>
+            </select>
+            <span className="live-dot">Stable</span>
+          </div>
+        </header>
+        <div className="pulse-wave"><PulseWave/></div>
+        <div className="pulse-metrics">
+          <button type="button" className="pulse-metric" title={`Visits: ${curVisits}`} onClick={()=>go('/patients')}>
+            <span className="pm-icon blue"><Users size={16}/></span>
+            <b>{curVisits}</b>
+            <small>Visits</small>
           </button>
-        )}
-      </div>
-    </section>
+          <button type="button" className="pulse-metric" title={`Money made: ${money(curIncome)}`} onClick={()=>go('/monthly')}>
+            <span className="pm-icon cyan"><ReceiptText size={16}/></span>
+            <b>{shortMoney(curIncome)}</b>
+            <small>Money made</small>
+          </button>
+          <button type="button" className="pulse-metric" title={`Doctor's cut: ${money(curCut)}`} onClick={()=>go('/monthly')}>
+            <span className="pm-icon amber"><TrendingUp size={16}/></span>
+            <b>{shortMoney(curCut)}</b>
+            <small>Doctor's cut</small>
+          </button>
+        </div>
+      </section>
 
-    <div className="dash-row">
+      <section className="dash-panel dash-calendar-panel">
+        <header className="dash-panel-head">
+          <div>
+            <h2>{cal?`${cal.month} ${cal.year}`:'Ethiopian calendar'}</h2>
+            <p className="dph-sub">Tap a day to see its payments</p>
+          </div>
+          <div className="dph-side">
+            {calRef&&<button type="button" className="text-btn" onClick={todayCal}>Today</button>}
+            <button type="button" className="icon-btn sm" aria-label="Previous month" onClick={()=>stepCal(-1)} disabled={!cal}><ChevronLeft size={17}/></button>
+            <button type="button" className="icon-btn sm" aria-label="Next month" onClick={()=>stepCal(1)} disabled={!cal}><ChevronRight size={17}/></button>
+          </div>
+        </header>
+        <div className="cal">
+          <div className="cal-week">{calWeekdays.map(w=><span key={w}>{w}</span>)}</div>
+          <div className="cal-grid" key={cal?`${cal.month}${cal.year}`:'cal'}>
+            {Array.from({length:calStart},(_,i)=><span key={'b'+i} className="cal-cell cal-blank"/>)}
+            {Array.from({length:calLen},(_,i)=>{
+              const day=i+1;
+              const v=calVisit[day];
+              const isToday=calIsCurrent&&d.ethToday.day===day;
+              return <button type="button" key={day}
+                className={'cal-cell'+(isToday?' is-today':'')+(v?' has-visits':'')+(calDay===day?' is-selected':'')}
+                onClick={()=>pickDay(day)}
+                aria-pressed={calDay===day}
+                aria-label={`${cal?cal.month:''} ${day}, ${cal?cal.year:''}: ${v?`${v.count} payment${v.count>1?'s':''}`:'no payments'}`}>
+                <span className="cal-num">{day}</span>
+                {v&&<i className="cal-dot"/>}
+              </button>;
+            })}
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div className="dash-row single">
       <section className="dash-panel flow-panel">
         <header className="dash-panel-head">
           <div>
@@ -809,38 +854,6 @@ function Dashboard({clinic,doctor}){
         </div>
       </section>
 
-      <section className="dash-panel dash-calendar-panel">
-        <header className="dash-panel-head">
-          <div>
-            <h2>{cal?`${cal.month} ${cal.year}`:'Ethiopian calendar'}</h2>
-            <p className="dph-sub">Tap a day to see its payments</p>
-          </div>
-          <div className="dph-side">
-            {calRef&&<button type="button" className="text-btn" onClick={todayCal}>Today</button>}
-            <button type="button" className="icon-btn sm" aria-label="Previous month" onClick={()=>stepCal(-1)} disabled={!cal}><ChevronLeft size={17}/></button>
-            <button type="button" className="icon-btn sm" aria-label="Next month" onClick={()=>stepCal(1)} disabled={!cal}><ChevronRight size={17}/></button>
-          </div>
-        </header>
-        <div className="cal">
-          <div className="cal-week">{calWeekdays.map(w=><span key={w}>{w}</span>)}</div>
-          <div className="cal-grid" key={cal?`${cal.month}${cal.year}`:'cal'}>
-            {Array.from({length:calStart},(_,i)=><span key={'b'+i} className="cal-cell cal-blank"/>)}
-            {Array.from({length:calLen},(_,i)=>{
-              const day=i+1;
-              const v=calVisit[day];
-              const isToday=calIsCurrent&&d.ethToday.day===day;
-              return <button type="button" key={day}
-                className={'cal-cell'+(isToday?' is-today':'')+(v?' has-visits':'')+(calDay===day?' is-selected':'')}
-                onClick={()=>pickDay(day)}
-                aria-pressed={calDay===day}
-                aria-label={`${cal?cal.month:''} ${day}, ${cal?cal.year:''}: ${v?`${v.count} payment${v.count>1?'s':''}`:'no payments'}`}>
-                <span className="cal-num">{day}</span>
-                {v&&<i className="cal-dot"/>}
-              </button>;
-            })}
-          </div>
-        </div>
-      </section>
     </div>
 
     <div className="dash-row secondary">
