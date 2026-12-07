@@ -1,4 +1,4 @@
-import React,{useEffect,useState,useRef,useCallback,lazy,Suspense,useMemo,useLayoutEffect}from'react';import{createRoot}from'react-dom/client';import{createPortal}from'react-dom';import{BrowserRouter,useNavigate,useLocation,Routes,Route,Link,Navigate}from'react-router-dom';import{LayoutDashboard,House,Users,UserRoundCog,CalendarDays,Settings,LogOut,Plus,Search,Menu,X,Stethoscope,ShieldCheck,LogIn,UserPlus,Mail,Trash2,Edit3,CheckCircle2,ReceiptText,ClipboardList,Database,Send,Download,Upload,RefreshCw,KeyRound,UserCog,Palette,Sun,Moon,Monitor,Bell,Clock,ChevronDown,ChevronLeft,ChevronRight,FileText,Eye,EyeOff,CornerDownLeft,Sparkles,TrendingUp,Activity,BarChart3,Check,Lock,MoreVertical,Timer,HeartPulse,AlertCircle}from'lucide-react';import{api}from'./api';import{ethiopianDate,ETH_MONTHS,ethWeekday,ethMonthLength,ethPrevMonth,ethNextMonth}from'./ethiopian.js';import'./styles.css';import'./orthoflow.css';import{ActivityRing,IsoClinic,PulseWave,ToothMini,WeeklyRhythm}from'./components/DentalVisuals.jsx';import doctorLogo from './assets/aa-logo.svg';
+import React,{useEffect,useState,useRef,useCallback,lazy,Suspense,useMemo,useLayoutEffect}from'react';import{createRoot}from'react-dom/client';import{createPortal,flushSync}from'react-dom';import{BrowserRouter,useNavigate,useLocation,Routes,Route,Link,Navigate}from'react-router-dom';import{LayoutDashboard,House,Users,UserRoundCog,CalendarDays,Settings,LogOut,Plus,Search,Menu,X,ShieldCheck,LogIn,UserPlus,Mail,Trash2,Edit3,CheckCircle2,ReceiptText,ClipboardList,Database,Send,Download,Upload,RefreshCw,KeyRound,UserCog,Palette,Sun,Moon,Monitor,Bell,Clock,ChevronDown,ChevronLeft,ChevronRight,FileText,Eye,EyeOff,CornerDownLeft,Sparkles,TrendingUp,Activity,BarChart3,Check,Lock,MoreVertical,MoreHorizontal,ChevronsLeft,Timer,HeartPulse,AlertCircle}from'lucide-react';import{api}from'./api';import{ethiopianDate,ETH_MONTHS,ethWeekday,ethMonthLength,ethPrevMonth,ethNextMonth}from'./ethiopian.js';import'./styles.css';import'./orthoflow.css';import'./ios.css';import'./dashboard.css';import{SettledRing,MonthBars}from'./components/DentalVisuals.jsx';import doctorLogo from './assets/aa-logo.svg';import{ToothIcon}from'./components/ToothIcon.jsx';
 const money=n=>`${Number(n||0).toFixed(2)} ETB`;
 const titleCase=v=>String(v||'').replace(/\b[\p{L}]/gu,c=>c.toUpperCase());
 const ethDateSortKey=ethDate=>{const parts=String(ethDate||'').trim().split(/\s+/);if(parts.length<3)return'';const year=Number(parts[parts.length-1]);const day=Number(parts[parts.length-2]);const mi=ETH_MONTHS.indexOf(parts.slice(0,-2).join(' ')||parts[0]);if(!Number.isInteger(year)||!Number.isInteger(day)||mi<0)return'';return`${year}-${String(mi+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`};
@@ -6,6 +6,17 @@ const paymentDateKey=p=>(/^\d{4}-\d{2}-\d{2}$/.test(p?.date||'')?p.date:ethDateS
 const sortedPayments=payments=>{const undated='9999-99-99';return[...(payments||[])].sort((a,b)=>{const ak=paymentDateKey(a)||undated,bk=paymentDateKey(b)||undated;return ak===bk?0:ak<bk?-1:1})};
 const paymentTimeKey=p=>{const t=p&&p.receivedAt?new Date(p.receivedAt).getTime():0;return Number.isFinite(t)?t:0};
 const EarningsChart=lazy(()=>import('./components/EarningsChart.jsx'));
+/* Resolve "system" to light or dark so CSS only needs [data-theme], and cross-fade on change. */
+function setResolvedTheme(value,fade){
+  const root=document.documentElement;
+  const dark=value==='dark'||(value!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const apply=()=>{
+    root.setAttribute('data-theme',dark?'dark':'light');
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',dark?'#000000':'#f2f2f7'));
+  };
+  if(!fade||prefersReduced()){apply();return}
+  root.classList.add('theme-fade');apply();setTimeout(()=>root.classList.remove('theme-fade'),450);
+}
 function PageHead({title,subtitle,action}){return <div className="page-head"><div><p className="eyebrow">HAKIM</p><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div>{action}</div>}
 function Loading(){return <div className="loading"><div/><div/><div/></div>}
 function Spinner(){return <span className="spinner" aria-hidden="true"/>}
@@ -16,7 +27,7 @@ function CountUp({value=0,format=v=>Math.round(v).toLocaleString(),duration=850}
 const ToastCtx=React.createContext(()=>{});
 function ToastProvider({children}){const[items,setItems]=useState([]);const push=useCallback((message,type='success',opts={})=>{const id=Math.random().toString(36).slice(2);const item={id,message,type,title:opts.title,onClick:opts.onClick,duration:opts.duration||2800,position:opts.position||'bottom',className:opts.className};setItems(x=>[...x,item]);setTimeout(()=>setItems(x=>x.filter(i=>i.id!==id)),item.duration)},[]);const dismiss=id=>setItems(x=>x.filter(i=>i.id!==id));const renderItem=i=>{const warn=i.type==='warn';const err=i.type==='error';return <div key={i.id} className={'toast'+(err?' error':warn?' warn':'')+(i.onClick?' clickable':'')+(i.className?' '+i.className:'')} onClick={()=>{i.onClick&&i.onClick();dismiss(i.id)}}>{<span className="toast-icon">{err?<X size={15}/>:warn?<Bell size={15}/>:<Check size={15}/>}</span>}{(i.title||i.message)&&<div className="toast-body">{i.title&&<b className="toast-title">{i.title}</b>}<span className="toast-message">{i.message}</span></div>}<button type="button" className="toast-close" aria-label="Dismiss" onClick={e=>{e.stopPropagation();dismiss(i.id)}}><X size={14}/></button></div>};const top=items.filter(i=>i.position==='top');const bottom=items.filter(i=>i.position!=='top');return <ToastCtx.Provider value={push}>{children}{bottom.length>0&&<div className="toast-stack" role="status" aria-live="polite">{bottom.map(renderItem)}</div>}{top.length>0&&<div className="toast-stack top-right" role="status" aria-live="polite">{top.map(renderItem)}</div>}</ToastCtx.Provider>}
 const useToast=()=>React.useContext(ToastCtx);
-function Modal({open,onClose,title,subtitle,children,wide}){useEffect(()=>{if(!open)return;const on=e=>e.key==='Escape'&&onClose();window.addEventListener('keydown',on);return()=>window.removeEventListener('keydown',on)},[open,onClose]);if(!open)return null;return createPortal(<div className="modal-overlay" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className={'modal-panel'+(wide?' wide':'')} role="dialog" aria-modal="true" aria-label={title}><div className="modal-head"><div><h2>{title}</h2>{subtitle&&<p className="modal-sub">{subtitle}</p>}</div><button type="button" className="icon" aria-label="Close" onClick={onClose}><X size={18}/></button></div>{children}</div></div>,document.body)}
+function Modal({open,onClose,title,subtitle,children,wide,className=''}){useEffect(()=>{if(!open)return;const on=e=>e.key==='Escape'&&onClose();window.addEventListener('keydown',on);return()=>window.removeEventListener('keydown',on)},[open,onClose]);if(!open)return null;return createPortal(<div className="modal-overlay" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className={'modal-panel'+(wide?' wide':'')+(className?' '+className:'')} role="dialog" aria-modal="true" aria-label={title}><div className="modal-head"><div><h2>{title}</h2>{subtitle&&<p className="modal-sub">{subtitle}</p>}</div><button type="button" className="icon" aria-label="Close" onClick={onClose}><X size={18}/></button></div>{children}</div></div>,document.body)}
 function Switch({checked,onChange,label}){return <label className="switch"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)} aria-label={label}/><span className="track"/><span className="thumb"/></label>}
 function ScrollProgress(){const ref=useRef(null);useEffect(()=>{let raf;const on=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const h=document.documentElement,max=h.scrollHeight-h.clientHeight;if(ref.current)ref.current.style.transform=`scaleX(${max>0?h.scrollTop/max:0})`})};window.addEventListener('scroll',on,{passive:true});window.addEventListener('resize',on);on();return()=>{window.removeEventListener('scroll',on);window.removeEventListener('resize',on)}},[]);return <div className="scroll-progress" ref={ref}/>}
 function CommandPalette({open,onClose,nav}){const[q,setQ]=useState(''),[idx,setIdx]=useState(0),inputRef=useRef(null),go=useNavigate();useEffect(()=>{if(open){setQ('');setIdx(0);const t=setTimeout(()=>inputRef.current?.focus(),40);return()=>clearTimeout(t)}},[open]);const actions=nav.flatMap(([to,label,I])=>({label,to,icon:I}));const f=q.trim()?actions.filter(a=>a.label.toLowerCase().includes(q.toLowerCase())):actions;useEffect(()=>setIdx(0),[q]);const choose=a=>{if(!a)return;go(a.to);onClose()};if(!open)return null;return <div className="cmd-overlay" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><div className="cmd-panel" role="dialog" aria-modal="true" aria-label="Command palette"><div className="cmd-search"><Search size={18}/><input ref={inputRef} value={q} placeholder="Search pages and actions…" onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==='ArrowDown'){e.preventDefault();setIdx(i=>Math.min(i+1,f.length-1))}else if(e.key==='ArrowUp'){e.preventDefault();setIdx(i=>Math.max(i-1,0))}else if(e.key==='Enter'){e.preventDefault();choose(f[idx])}else if(e.key==='Escape'){e.preventDefault();onClose()}}}/><kbd>ESC</kbd></div><div className="cmd-list">{f.length?f.map((a,i)=><button key={a.to} className={'cmd-item'+(i===idx?' active':'')} onMouseEnter={()=>setIdx(i)} onClick={()=>choose(a)}><a.icon size={17}/><span>{a.label}</span>{i===idx&&<CornerDownLeft size={14}/>}</button>):<div className="cmd-empty">{`No matches for "${q}".`}</div>}</div></div></div>}
@@ -40,399 +51,59 @@ function Dropdown({trigger,children,menuClass=''}){
     {open&&<div className={'dd-menu '+menuClass} role="menu">{typeof children==='function'?children(()=>setOpen(false)):children}</div>}
   </div>;
 }
-function LegacyShell({doctor,onLogout,children,clinic}){
-  const loc=useLocation();
-  const[open,setOpen]=useState(false);
-  const[loggingOut,setLoggingOut]=useState(false);
-  const[theme,setTheme]=useState(()=>localStorage.getItem('hakim-theme')||'system');
-  const[cmdOpen,setCmdOpen]=useState(false);
-  const navRef=useRef(null);
-  const[ind,setInd]=useState({top:0,height:0,show:false});
-  const toast=useToast();
+/* Navigate inside a View Transition so the old page fades while the new one rises in. */
+function useTransitionNavigate(){
   const navigate=useNavigate();
-  const remindSent=useRef(false);
-
-  useEffect(()=>{
-    if(remindSent.current)return;
-    let cancelled=false;
-    let idle;
-    let timer;
-    const load=()=>{
-      if(cancelled||remindSent.current)return;
-      api.get('/dashboard/monthly')
-        .then(m=>{
-          if(cancelled||remindSent.current)return;
-          const pending=(m.months||[]).filter(x=>x.canClose&&!x.closed);
-          if(!pending.length)return;
-          remindSent.current=true;
-          const total=pending.reduce((a,x)=>a+Number(x.payable||0),0);
-          toast(
-            pending.map(x=>`${x._id.month} ${x._id.year}: ${money(x.payable)}`).join('\n')+'\nTap to mark it paid and close the month.',
-            'warn',
-            {
-              title:`Payment reminder: ${money(total)}`,
-              className:'toast-reminder',
-              duration:8000,
-              position:'top',
-              onClick:()=>navigate('/monthly')
-            }
-          );
-        })
-        .catch(()=>{});
-    };
-    if(typeof window!=='undefined'&&'requestIdleCallback' in window){
-      idle=window.requestIdleCallback(load,{timeout:2500});
-    }else{
-      timer=setTimeout(load,1200);
-    }
-    return()=>{
-      cancelled=true;
-      if(idle!==undefined&&'cancelIdleCallback' in window)window.cancelIdleCallback(idle);
-      if(timer)clearTimeout(timer);
-    };
-  },[]);
-
-  const applyTheme=value=>{
-    setTheme(value);
-    localStorage.setItem('hakim-theme',value);
-
-    if(value==='system'){
-      document.documentElement.removeAttribute('data-theme');
-    }else{
-      document.documentElement.setAttribute('data-theme',value);
-    }
-  };
-
-  useEffect(()=>{
-    applyTheme(localStorage.getItem('hakim-theme')||'system');
-  },[]);
-
-  useEffect(()=>{
-    if(theme!=='system')return;
-
-    const media=window.matchMedia('(prefers-color-scheme: dark)');
-    const update=()=>{
-      document.documentElement.removeAttribute('data-theme');
-    };
-
-    media.addEventListener?.('change',update);
-    return()=>media.removeEventListener?.('change',update);
-  },[theme]);
-
-  const main=[
-    ['/','Dashboard',LayoutDashboard],
-    ['/patients','Patients',Users],
-    ['/balances','Outstanding Balances',ReceiptText],
-    ['/monthly','Monthly',CalendarDays]
-  ];
-
-  const admin=doctor.role==='admin'
-    ?[['/doctors','Doctors',UserRoundCog],['/backup','Backup',Database],['/notifications','Notifications',Bell],['/settings','Settings',Settings]]
-    :[];
-
-  const nav=[...main,...admin];
-
-  useEffect(()=>{
-    const el=navRef.current;
-    if(!el)return;
-    const active=el.querySelector('a.active');
-    if(active){
-      setInd({top:active.offsetTop,height:active.offsetHeight,show:true});
-    }else{
-      setInd(i=>({...i,show:false}));
-    }
-  },[loc.pathname,doctor.role]);
-
-  useEffect(()=>{
-    const on=e=>{
-      if((e.metaKey||e.ctrlKey)&&(e.key||'').toLowerCase()==='k'){
-        e.preventDefault();
-        setCmdOpen(v=>!v);
-      }
-    };
-    window.addEventListener('keydown',on);
-    return()=>window.removeEventListener('keydown',on);
-  },[]);
-
-  const ThemeIcon=theme==='dark'?Moon:theme==='light'?Sun:Monitor;
-  const bottom=[['/','Home',LayoutDashboard],['/patients','Patients',Users],['/patients/new','',Plus],['/balances','Balances',ReceiptText]];
-  const isMac=typeof navigator!=='undefined'&&/Mac/i.test(navigator.platform||navigator.userAgent||'');
-
-  return <div className="app">
-
-    <aside className={open?'sidebar open':'sidebar'}>
-
-      <div className="brand">
-        <div className="logo">
-          <Stethoscope size={22}/>
-        </div>
-
-        <div className="brand-copy">
-          <b>Hakim</b>
-          <span>Clinical workspace</span>
-        </div>
-
-        <button
-          className="icon mobile"
-          aria-label="Close navigation"
-          onClick={()=>setOpen(false)}
-        >
-          <X size={20}/>
-        </button>
-      </div>
-
-      <div className="profile">
-        <div className="avatar">{doctor.name?.[0]}</div>
-
-        <div className="profile-copy">
-          <b>{doctor.name}</b>
-          <span>{doctor.role==='admin'?'Administrator':'Doctor'}</span>
-        </div>
-      </div>
-
-      <nav ref={navRef}>
-        <span
-          className="nav-indicator"
-          style={{transform:`translateY(${ind.top}px)`,height:ind.height,opacity:ind.show?1:0}}
-          aria-hidden="true"
-        />
-
-        {main.map(([to,label,I])=>
-          <Link
-            key={to}
-            to={to}
-            className={loc.pathname===to?'active':''}
-            onClick={()=>setOpen(false)}
-          >
-            <span className="nav-icon">
-              <I size={18}/>
-            </span>
-            <span>{label}</span>
-          </Link>
-        )}
-
-        {admin.length>0&&<React.Fragment>
-          <span className="nav-section">Administration</span>
-          {admin.map(([to,label,I])=>
-            <Link
-              key={to}
-              to={to}
-              className={loc.pathname===to?'active':''}
-              onClick={()=>setOpen(false)}
-            >
-              <span className="nav-icon">
-                <I size={18}/>
-              </span>
-              <span>{label}</span>
-            </Link>
-          )}
-        </React.Fragment>}
-      </nav>
-
-      <Btn
-        className="logout"
-        loading={loggingOut}
-        loadingText="Signing out…"
-        onClick={async()=>{
-          setLoggingOut(true);
-          try{
-            await onLogout();
-          }finally{
-            setLoggingOut(false);
-          }
-        }}
-      >
-        <span className="nav-icon">
-          <LogOut size={18}/>
-        </span>
-        <span>Sign out</span>
-      </Btn>
-
-    </aside>
-
-    <div className="app-window">
-
-    <header className="topbar">
-
-      <ScrollProgress/>
-
-      <Link to="/" className="brand" onClick={()=>setOpen(false)}>
-        <div className="logo">
-          <Stethoscope size={22}/>
-        </div>
-        <div className="brand-copy">
-          <b>Hakim</b>
-          <span>{clinic?.short||clinic?.name||'Clinical workspace'}</span>
-        </div>
-      </Link>
-
-      <nav ref={navRef} className="topnav" aria-label="Primary">
-        {main.map(([to,label,I])=>
-          <Link
-            key={to}
-            to={to}
-            className={loc.pathname===to?'active':''}
-            aria-current={loc.pathname===to?'page':undefined}
-            aria-label={label}
-            title={label}
-          >
-            <span className="nav-icon"><I size={17}/></span>
-            <span>{label}</span>
-          </Link>
-        )}
-
-        {admin.length>0&&<React.Fragment>
-          <span className="nav-divider" aria-hidden="true"/>
-          {admin.map(([to,label,I])=>
-            <Link
-              key={to}
-              to={to}
-              className={loc.pathname===to?'active':''}
-              aria-current={loc.pathname===to?'page':undefined}
-              aria-label={label}
-              title={label}
-            >
-              <span className="nav-icon"><I size={17}/></span>
-              <span>{label}</span>
-            </Link>
-          )}
-        </React.Fragment>}
-      </nav>
-
-      <div className="top-actions">
-
-        <button
-          className="cmd-trigger"
-          onClick={()=>setCmdOpen(true)}
-          aria-label="Open command palette"
-        >
-          <Search size={16}/>
-          <span>Search</span>
-          <kbd>{isMac?'⌘K':'Ctrl K'}</kbd>
-        </button>
-
-        <span className="status">
-          <span/>
-          System ready
-        </span>
-
-        <div className="theme-control">
-
-          <button
-            className="theme-button"
-            aria-label="Change appearance"
-            title="Change appearance"
-          >
-            <ThemeIcon size={17}/>
-            <span>
-              {theme==='system'
-                ?'System'
-                :theme==='light'
-                  ?'Light'
-                  :'Dark'}
-            </span>
-            <ChevronDown className="theme-chevron" size={15} />
-          </button>
-
-          <div className="theme-menu">
-
-            {[['system','System',Monitor],['light','Light',Sun],['dark','Dark',Moon]].map(([key,label,I])=>
-              <button
-                key={key}
-                className={theme===key?'selected':''}
-                onClick={()=>applyTheme(key)}
-              >
-                <I size={16}/>
-                <span>{label}</span>
-                {theme===key&&<CheckCircle2 size={15}/>}
-              </button>
-            )}
-
-          </div>
-
-        </div>
-
-        <button
-          className="icon signout-button"
-          aria-label="Sign out"
-          title="Sign out"
-          disabled={loggingOut}
-          onClick={async()=>{
-            setLoggingOut(true);
-            try{
-              await onLogout();
-            }finally{
-              setLoggingOut(false);
-            }
-          }}
-        >
-          {loggingOut?<Spinner/>:<LogOut size={18}/>}
-        </button>
-
-        <div className="mini-avatar" title={doctor.name}>{doctor.name?.[0]}</div>
-
-      </div>
-
-    </header>
-
-    <main>
-
-      <div className="content">
-        <div className="route" key={loc.pathname}>
-          {children}
-        </div>
-      </div>
-
-    </main>
-
-    </div>
-
-    {open&&<div className="sidebar-scrim" onClick={()=>setOpen(false)} aria-hidden="true"/>}
-
-    <nav className="bottom-nav" aria-label="Primary">
-      <div className="bottom-nav-inner">
-        {bottom.map(([to,label,I])=>
-          to==='/patients/new'
-            ?<Link key={to} to={to} className="nav-fab" aria-label="New patient" onClick={()=>setOpen(false)}>
-              <I size={24}/>
-            </Link>
-            :<Link key={to} to={to} className={loc.pathname===to?'active':''}>
-              <I size={20}/>
-              <span>{label}</span>
-            </Link>
-        )}
-        <button
-          type="button"
-          className={['/doctors','/backup','/notifications','/settings'].includes(loc.pathname)?'active':''}
-          onClick={()=>setOpen(true)}
-          aria-label="More options"
-        >
-          <Menu size={20}/>
-          <span>More</span>
-        </button>
-      </div>
-    </nav>
-
-    <CommandPalette open={cmdOpen} onClose={()=>setCmdOpen(false)} nav={nav}/>
-
-  </div>
+  return useCallback((to,options)=>{
+    if(typeof document==='undefined'||!document.startViewTransition||prefersReduced()){navigate(to,options);return}
+    const root=document.documentElement;
+    root.classList.add('vt-active');
+    const t=document.startViewTransition(()=>flushSync(()=>navigate(to,options)));
+    t.ready.catch(()=>{});
+    t.finished.catch(()=>{}).finally(()=>root.classList.remove('vt-active'));
+  },[navigate]);
 }
+/* A link that navigates with the page transition but still works as a normal link. */
+function NavTo({to,onClick,children,...rest}){
+  const go=useTransitionNavigate();
+  return <Link to={to} onClick={e=>{onClick&&onClick(e);if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();go(to)}} {...rest}>{children}</Link>;
+}
+function useScrolled(threshold=8){
+  const[scrolled,setScrolled]=useState(false);
+  useEffect(()=>{const on=()=>setScrolled(window.scrollY>threshold);on();window.addEventListener('scroll',on,{passive:true});return()=>window.removeEventListener('scroll',on)},[threshold]);
+  return scrolled;
+}
+const PAGE_TITLES=[
+  [p=>p==='/','Home'],
+  [p=>p==='/patients/new','Register patient'],
+  [p=>p.startsWith('/patients/edit/'),'Edit patient'],
+  [p=>p.endsWith('/treatment/new'),'New treatment'],
+  [p=>p.startsWith('/patients'),'Patients'],
+  [p=>p.startsWith('/balances'),'Balances'],
+  [p=>p.startsWith('/monthly'),'Monthly'],
+  [p=>p.startsWith('/doctors'),'Doctors'],
+  [p=>p.startsWith('/backup'),'Backup'],
+  [p=>p.startsWith('/notifications'),'Alerts'],
+  [p=>p.startsWith('/settings'),'Settings'],
+];
+
 function Shell({doctor,onLogout,children,clinic}){
   const loc=useLocation();
   const[loggingOut,setLoggingOut]=useState(false);
   const[theme,setTheme]=useState(()=>localStorage.getItem('hakim-theme')||'system');
   const[cmdOpen,setCmdOpen]=useState(false);
-  const navRef=useRef(null);
-  const dockRef=useRef(null);
-  const floatCurrent=useRef(0);
-  const floatRaf=useRef(0);
-  const[navTick,setNavTick]=useState(0);
   const[moreOpen,setMoreOpen]=useState(false);
   const[compact,setCompact]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:900px)').matches);
+  const[sideCollapsed,setSideCollapsed]=useState(()=>{try{return localStorage.getItem('hakim-sidebar')==='collapsed'}catch{return false}});
   const[alertCount,setAlertCount]=useState(0);
+  const[navTick,setNavTick]=useState(0);
+  const navRef=useRef(null);
   const toast=useToast();
   const navigate=useNavigate();
+  const go=useTransitionNavigate();
+  const scrolled=useScrolled();
   const remindSent=useRef(false);
+  const isAdmin=doctor.role==='admin';
 
   useEffect(()=>{
     const mq=window.matchMedia('(max-width:900px)');
@@ -493,119 +164,71 @@ function Shell({doctor,onLogout,children,clinic}){
   const applyTheme=value=>{
     setTheme(value);
     localStorage.setItem('hakim-theme',value);
-
-    if(value==='system'){
-      document.documentElement.removeAttribute('data-theme');
-    }else{
-      document.documentElement.setAttribute('data-theme',value);
-    }
+    setResolvedTheme(value,true);
   };
 
   useEffect(()=>{
-    applyTheme(localStorage.getItem('hakim-theme')||'system');
+    setResolvedTheme(localStorage.getItem('hakim-theme')||'system',false);
   },[]);
 
   useEffect(()=>{
     if(theme!=='system')return;
-
     const media=window.matchMedia('(prefers-color-scheme: dark)');
-    const update=()=>{
-      document.documentElement.removeAttribute('data-theme');
-    };
-
+    const update=()=>setResolvedTheme('system',true);
     media.addEventListener?.('change',update);
     return()=>media.removeEventListener?.('change',update);
   },[theme]);
 
+  // [path, label, short label, icon]
   const main=[
-    ['/','Dashboard','Home',House],
+    ['/','Home','Home',House],
     ['/patients','Patients','Patients',Users],
     ['/balances','Balances','Balances',ReceiptText],
     ['/monthly','Monthly','Monthly',CalendarDays]
   ];
-
-  const admin=doctor.role==='admin'
-    ?[['/doctors','Doctors','Doctors',UserRoundCog],['/backup','Backup','Backup',Database],['/notifications','Notifications','Alerts',Bell],['/settings','Settings','Settings',Settings]]
+  const admin=isAdmin
+    ?[['/doctors','Doctors','Doctors',UserRoundCog],['/backup','Backup','Backup',Database],['/notifications','Alerts','Alerts',Bell]]
     :[];
-
-  const nav=[...main,...admin];
-
-  const compactHiddenPaths=['/monthly'];
-  const dockItems=compact
-    ? main.filter(([to])=>!compactHiddenPaths.includes(to))
-    : (doctor.role==='admin'?[...main,...admin]:main);
-  const moreItems=nav.filter(([to])=>!dockItems.some(([itemTo])=>itemTo===to));
+  const settingsItem=['/settings','Settings','Settings',Settings];
+  const nav=[...main,...admin,...(isAdmin?[settingsItem]:[])];
 
   const isActive=to=>{
     if(to==='/')return loc.pathname==='/';
-    if(to==='/patients')return loc.pathname==='/patients'||loc.pathname.startsWith('/patients/');
+    if(to==='/patients')return loc.pathname==='/patients'||loc.pathname.startsWith('/patients/')&&loc.pathname!=='/patients/new';
     return loc.pathname===to;
   };
-  const moreActive=moreItems.some(([to])=>isActive(to));
 
-  const activeIndex=Math.max(0,dockItems.findIndex(([to])=>isActive(to)));
-  const ActiveIcon=dockItems[activeIndex][3];
-  const activeLabel=dockItems[activeIndex][2];
+  // Phones keep the current bar: Home, Patients, (+), Balances, More.
+  const MORE=['more','More','More',MoreHorizontal];
+  const dockItems=compact?[main[0],main[1],main[2],MORE]:[...main,...admin];
+  const moreItems=nav.filter(([to])=>!dockItems.some(([itemTo])=>itemTo===to));
+  const moreActive=moreItems.some(([to])=>isActive(to));
+  const addAfterIndex=compact?1:-1;
+  const foundIndex=dockItems.findIndex(([to])=>to==='more'?moreActive:isActive(to));
+  const offDock=foundIndex<0;
+  const activeIndex=Math.max(0,foundIndex);
 
   useLayoutEffect(()=>{
     const el=navRef.current;
     if(!el)return;
-    const items=Array.from(el.querySelectorAll('.bn-item'));
-    const targetEl=items.find(item=>item.classList.contains('active')&&getComputedStyle(item).display!=='none')
-      ||el.querySelector('.bn-more.active')
-      ||items[activeIndex];
-    if(!targetEl)return;
-    const navRect=el.getBoundingClientRect();
-    const rect=targetEl.getBoundingClientRect();
-    const target=rect.left-navRect.left+rect.width/2;
-    const dock=el.parentElement;
-    if(dock&&prefersReduced()){
-      floatCurrent.current=target;
-      dock.style.setProperty('--float-x',`${target}px`);
-      return;
-    }
-    const from=floatCurrent.current;
-    const start=performance.now();
-    const duration=420;
-    const ease=t=>1-Math.pow(1-t,3);
-    cancelAnimationFrame(floatRaf.current);
-    const step=now=>{
-      const p=Math.min(1,(now-start)/duration);
-      const x=from+(target-from)*ease(p);
-      floatCurrent.current=x;
-      if(dock)dock.style.setProperty('--float-x',`${x}px`);
-      if(p<1)floatRaf.current=requestAnimationFrame(step);
-    };
-    floatRaf.current=requestAnimationFrame(step);
-    return()=>cancelAnimationFrame(floatRaf.current);
-  },[loc.pathname,navTick,compact,doctor.role,activeIndex]);
+    const item=el.querySelectorAll('.bn-item')[activeIndex];
+    if(!item)return;
+    const n=el.getBoundingClientRect(),r=item.getBoundingClientRect();
+    el.style.setProperty('--ind-x',`${r.left-n.left}px`);
+    el.style.setProperty('--ind-w',`${r.width}px`);
+    el.style.setProperty('--ind-y',`${r.top-n.top}px`);
+    el.style.setProperty('--ind-h',`${r.height}px`);
+  },[loc.pathname,activeIndex,compact,navTick,sideCollapsed,isAdmin]);
 
   useEffect(()=>{
-    const onResize=()=>{
-      setNavTick(t=>t+1);
-      if(window.innerWidth>900)setMoreOpen(false);
-    };
-    window.addEventListener('resize',onResize);
-    return()=>window.removeEventListener('resize',onResize);
+    let raf=0;
+    const on=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;setNavTick(t=>t+1)})};
+    window.addEventListener('resize',on,{passive:true});
+    return()=>{window.removeEventListener('resize',on);cancelAnimationFrame(raf)};
   },[]);
 
-  useEffect(()=>{
-    setMoreOpen(false);
-  },[loc.pathname]);
-
-  useEffect(()=>{
-    if(!moreOpen)return;
-    const onPointerDown=e=>{
-      if(dockRef.current&&!dockRef.current.contains(e.target))setMoreOpen(false);
-    };
-    const onKeyDown=e=>e.key==='Escape'&&setMoreOpen(false);
-    document.addEventListener('pointerdown',onPointerDown);
-    document.addEventListener('keydown',onKeyDown);
-    return()=>{
-      document.removeEventListener('pointerdown',onPointerDown);
-      document.removeEventListener('keydown',onKeyDown);
-    };
-  },[moreOpen]);
+  useEffect(()=>{setMoreOpen(false)},[loc.pathname]);
+  useEffect(()=>{if(!compact)setMoreOpen(false)},[compact]);
 
   useEffect(()=>{
     const on=e=>{
@@ -618,21 +241,11 @@ function Shell({doctor,onLogout,children,clinic}){
     return()=>window.removeEventListener('keydown',on);
   },[]);
 
-  const ThemeIcon=theme==='dark'?Moon:theme==='light'?Sun:Monitor;
-  const isMac=typeof navigator!=='undefined'&&/Mac/i.test(navigator.platform||navigator.userAgent||'');
+  const toggleSidebar=()=>setSideCollapsed(v=>{const next=!v;try{localStorage.setItem('hakim-sidebar',next?'collapsed':'open')}catch{}return next});
 
-  const crumbLabel=
-    loc.pathname==='/'?'Overview'
-    :loc.pathname==='/patients/new'?'Register patient'
-    :loc.pathname.startsWith('/patients/edit/')?'Edit patient'
-    :loc.pathname.endsWith('/treatment/new')?'New treatment'
-    :loc.pathname.startsWith('/patients')?'Patients'
-    :loc.pathname.startsWith('/balances')?'Balances'
-    :loc.pathname.startsWith('/monthly')?'Monthly'
-    :loc.pathname.startsWith('/doctors')?'Doctors'
-    :loc.pathname.startsWith('/backup')?'Backup'
-    :loc.pathname.startsWith('/notifications')?'Notifications'
-    :loc.pathname.startsWith('/settings')?'Settings':'Overview';
+  const ThemeIcon=theme==='dark'?Moon:theme==='light'?Sun:Monitor;
+  const pageTitle=(PAGE_TITLES.find(([test])=>test(loc.pathname))||[null,'Home'])[1];
+  const addSelected=loc.pathname==='/patients/new';
 
   const signOut=async()=>{
     setLoggingOut(true);
@@ -643,71 +256,73 @@ function Shell({doctor,onLogout,children,clinic}){
     }
   };
 
-  return <div className="app-shell">
-    <div className="nav-dock" ref={dockRef}>
-      {moreOpen&&<div className="mobile-more-menu" id="mobile-more-menu" aria-label="More pages">
-        {moreItems.map(([to,label,,I])=>
-          <Link key={to} to={to} className={isActive(to)?'active':''} aria-current={isActive(to)?'page':undefined} onClick={()=>setMoreOpen(false)}>
-            <I size={17}/><span>{label}</span>
-          </Link>
-        )}
-      </div>}
+  return <div className={'app-shell'+(sideCollapsed?' side-collapsed':'')}>
+    <div className={'nav-dock'+(offDock?' off-dock':'')}>
+      <div className="side-brand">
+        <span className="tile"><ToothIcon size={21}/></span>
+        <span>
+          <b>{clinic?.clinic_name_short||'Hakim Log'}</b>
+          <small>Dental practice</small>
+        </span>
+      </div>
       <nav className="bottom-nav" ref={navRef} aria-label="Primary">
-        {dockItems.map(([to,label,short,I],i)=>
-          <React.Fragment key={to}>
-            <Link
-              to={to}
-              className={'bn-item'+(isActive(to)?' active':'')+(to==='/'?' mobile-home':to==='/patients'?' mobile-patients':to==='/balances'?' mobile-balances':' mobile-more-hidden')}
-              aria-label={label}
-              aria-current={isActive(to)?'page':undefined}
-              title={label}
-            >
-              <I size={18}/>
-              <span className="bn-label">{short}</span>
-              {to==='/monthly'&&alertCount>0&&<span className="nav-badge" aria-hidden="true">{alertCount}</span>}
-            </Link>
-            {i===Math.floor(dockItems.length/2)-1&&<Link to="/patients/new" className={'bn-add'+(loc.pathname==='/patients/new'?' selected':'')} aria-label="New patient" title="New patient">
-              <span className="bn-add-disc">
-                <Plus size={20}/>
-              </span>
-            </Link>}
-          </React.Fragment>
-        )}
-        <button type="button" className={'bn-item bn-more'+(moreActive?' active':'')} onClick={()=>setMoreOpen(open=>!open)} aria-label="More" aria-haspopup="true" aria-expanded={moreOpen} aria-pressed={moreOpen} aria-controls="mobile-more-menu" title="More">
-          <MoreVertical size={18}/>
-          <span className="bn-label">More</span>
-          {compact&&alertCount>0&&<span className="nav-badge" aria-hidden="true">{alertCount}</span>}
-        </button>
+        <span className="nav-indicator" aria-hidden="true"/>
+        {dockItems.map(([to,label,short,I],i)=>{
+          const isMore=to==='more';
+          const active=isMore?moreActive:isActive(to);
+          const badge=(to==='/monthly'||(isMore&&moreItems.some(([t])=>t==='/monthly')))&&alertCount>0;
+          return <React.Fragment key={to}>
+            {isMore
+              ?<button type="button" className={'bn-item'+(active?' active':'')} onClick={()=>setMoreOpen(true)} aria-label="More pages" aria-haspopup="dialog" aria-expanded={moreOpen}>
+                <I size={20}/>
+                <span className="bn-label">{short}</span>
+                {badge&&<span className="rail-badge" aria-hidden="true">{alertCount}</span>}
+              </button>
+              :<NavTo to={to} className={'bn-item'+(active?' active':'')} aria-label={label} aria-current={active?'page':undefined} title={label}>
+                <I size={20}/>
+                <span className="bn-label">{short}</span>
+                {badge&&<span className="rail-badge" aria-hidden="true">{alertCount}</span>}
+              </NavTo>}
+            {i===addAfterIndex&&<NavTo to="/patients/new" className={'bn-add'+(addSelected?' selected':'')} aria-label="New patient" title="New patient">
+              <span className="bn-add-disc"><Plus size={22}/></span>
+              <span className="bn-add-text">New patient</span>
+            </NavTo>}
+          </React.Fragment>;
+        })}
+        {!compact&&<NavTo to="/patients/new" className={'bn-add'+(addSelected?' selected':'')} aria-label="New patient" title="New patient">
+          <span className="bn-add-disc"><Plus size={22}/></span>
+          <span className="bn-add-text">New patient</span>
+        </NavTo>}
       </nav>
-      <span className="nav-float" aria-hidden="true">
-        <ActiveIcon size={20}/>
-        <span className="nav-float-label">{activeLabel}</span>
-      </span>
+      <div className="side-foot">
+        {isAdmin&&<NavTo to="/settings" className={'side-link'+(isActive('/settings')?' active':'')} aria-current={isActive('/settings')?'page':undefined} title="Settings">
+          <Settings size={20}/> <span className="side-label">Settings</span>
+        </NavTo>}
+        <button type="button" className="side-link collapse" onClick={toggleSidebar} aria-label={sideCollapsed?'Expand sidebar':'Collapse sidebar'} aria-expanded={!sideCollapsed} title={sideCollapsed?'Expand sidebar':'Collapse sidebar'}>
+          <ChevronsLeft size={20}/> <span className="side-label">Collapse</span>
+        </button>
+      </div>
     </div>
 
     <main className="main">
-      <header className="topbar">
-        <Link to="/" className="topbar-brand" aria-label="Hakim home" title="Hakim home">
-          <Stethoscope size={18}/>
-        </Link>
-        <div className="crumb">
-          Workspace <span className="sep">/</span> <b>{crumbLabel}</b>
-        </div>
+      <header className={'topbar'+(scrolled?' scrolled':'')}>
+        <NavTo to="/" className="topbar-brand tile" aria-label="Home" title="Home"><ToothIcon size={18}/></NavTo>
+        <div className="crumb" aria-hidden="true"><b>{pageTitle}</b></div>
         <div className="top-search">
           <div className="searchbox" role="button" tabIndex={0} onClick={()=>setCmdOpen(true)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setCmdOpen(true)}}}>
-            <Search size={14}/>
-            <input readOnly placeholder="Search pages and actions…" aria-label="Open search"/>
-            <kbd aria-label="Press Enter to search">↵</kbd>
+            <Search size={16}/>
+            <input readOnly placeholder="Search pages and actions" aria-label="Open search"/>
+            <kbd>Ctrl K</kbd>
           </div>
         </div>
         <div className="top-actions">
           <Dropdown
-            trigger={<button className="icon-btn" aria-label={`Appearance: ${theme}`} title="Change appearance"><ThemeIcon size={18}/></button>}
+            trigger={<button className="icon-btn" aria-label={`Appearance: ${theme}`} title="Change appearance"><span className="theme-icon" key={theme}><ThemeIcon size={19}/></span></button>}
           >
             {close=><>
               <div className="dd-head"><b>Appearance</b><span>{theme==='system'?'System':theme==='light'?'Light':'Dark'}</span></div>
               {[['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]].map(([key,label,I])=>
-                <button key={key} type="button" role="menuitemradio" aria-checked={theme===key} aria-pressed={theme===key} className={'dd-item'+(theme===key?' active':'')} onClick={()=>{applyTheme(key);close()}}>
+                <button key={key} type="button" role="menuitemradio" aria-checked={theme===key} className={'dd-item'+(theme===key?' active':'')} onClick={()=>{applyTheme(key);close()}}>
                   <I size={15}/>{label}{theme===key&&<Check size={14} className="dd-check"/>}
                 </button>
               )}
@@ -716,15 +331,15 @@ function Shell({doctor,onLogout,children,clinic}){
 
           <Dropdown
             menuClass="profile-menu"
-            trigger={<button className="topbar-user" aria-label="Account menu" title={doctor.name}><Avatar name={doctor.name} size={34}/></button>}
+            trigger={<button className="topbar-user" aria-label="Account menu" title={doctor.name}><Avatar name={doctor.name} size={36}/></button>}
           >
             {close=><>
               <div className="dd-user">
                 <Avatar name={doctor.name} size={44}/>
-                <div><b>{doctor.name}</b><small>{doctor.role==='admin'?'ADMIN ACCESS':'DOCTOR ACCESS'}</small></div>
+                <div><b>{doctor.name}</b><small>{isAdmin?'ADMIN ACCESS':'DOCTOR ACCESS'}</small></div>
               </div>
               <div className="dd-divider"/>
-              <button type="button" role="menuitem" className="dd-item" onClick={()=>{navigate('/settings');close()}}><Settings size={15}/>Settings</button>
+              {isAdmin&&<button type="button" role="menuitem" className="dd-item" onClick={()=>{go('/settings');close()}}><Settings size={15}/>Settings</button>}
               <button type="button" role="menuitem" className="dd-item danger" disabled={loggingOut} onClick={async()=>{close();await signOut()}}>
                 {loggingOut?<Spinner/>:<LogOut size={15}/>}Sign out
               </button>
@@ -740,13 +355,28 @@ function Shell({doctor,onLogout,children,clinic}){
       </div>
     </main>
 
+    <Modal open={moreOpen} onClose={()=>setMoreOpen(false)} title="More" className="more-sheet">
+      <div className="more-list">
+        {moreItems.map(([to,label,,I])=>{
+          const active=isActive(to);
+          return <button type="button" key={to} className={'more-item'+(active?' active':'')} aria-current={active?'page':undefined} onClick={()=>{setMoreOpen(false);go(to)}}>
+            <span className={'tile tone-'+(active?'blue':'muted')}><I size={19}/></span>
+            <span className="more-label">{label==='Monthly'?'Monthly report':label}</span>
+            {to==='/monthly'&&alertCount>0&&<span className="rail-badge">{alertCount}</span>}
+            <ChevronRight size={18} className="more-chevron"/>
+          </button>;
+        })}
+      </div>
+    </Modal>
+
     <CommandPalette open={cmdOpen} onClose={()=>setCmdOpen(false)} nav={nav.map(([to,label,,I])=>[to,label,I])}/>
   </div>;
 }
+
 function AuthLayout({title,subtitle,points,clinic,children}){return <div className="auth">
   <aside className="auth-visual">
     <div className="auth-brand">
-      <div className="logo"><Stethoscope size={20}/></div>
+      <div className="logo"><ToothIcon size={20}/></div>
     </div>
     {title?(
       <div className="auth-hero">
@@ -771,19 +401,19 @@ function AuthLayout({title,subtitle,points,clinic,children}){return <div classNa
         <span className="auth-spark s2"/>
         <span className="auth-spark s3"/>
         <span className="auth-spark s4"/>
-        <span className="auth-art-chip c1"><Activity size={18}/></span>
+        <span className="auth-art-chip c1"><ToothIcon size={18}/></span>
         <span className="auth-art-chip c2"><CalendarDays size={18}/></span>
         <span className="auth-art-chip c3"><Users size={18}/></span>
       </div>
     )}
-    <footer>© {new Date().getFullYear()} · Secure clinical records</footer>
+    <footer>© {new Date().getFullYear()} Secure clinical records</footer>
   </aside>
   <main className="auth-main">
     <div className="auth-card">{children}</div>
   </main>
 </div>}
 function Login({onLogin,clinic}){const[f,setF]=useState({username:'',password:''}),[err,setErr]=useState(''),[busy,setBusy]=useState(false),[show,setShow]=useState(false);const nav=useNavigate();const go=async e=>{e.preventDefault();setBusy(true);try{await onLogin((await api.post('/auth/login',f)).doctor);nav('/',{replace:true})}catch(x){setErr(x.message)}finally{setBusy(false)}};return <AuthLayout clinic={clinic}><h1>Welcome back</h1><p className="sub">Sign in to your practice workspace.</p>{err&&<div className="error">{err}</div>}<form onSubmit={go}><label>Username<input autoComplete="username" required value={f.username} onChange={e=>setF({...f,username:e.target.value})}/></label><label>Password<span className="password-field"><input type={show?'text':'password'} autoComplete="current-password" required value={f.password} onChange={e=>setF({...f,password:e.target.value})}/><button type="button" className="password-toggle" title={show?'Hide password':'Show password'} aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>{show?<EyeOff size={16}/>:<Eye size={16}/>}</button></span></label><Btn className="primary full" loading={busy} loadingText="Signing in…"><LogIn size={17}/> Sign in</Btn></form><p className="auth-foot"><Link className="ghost full" to="/forgot">Forgot password?</Link></p></AuthLayout>}
-function Setup({onLogin,clinic}){const[f,setF]=useState({name:'',username:'',password:'',email:''}),[err,setErr]=useState(''),[busy,setBusy]=useState(false);const nav=useNavigate();const go=async e=>{e.preventDefault();setBusy(true);try{await onLogin((await api.post('/auth/setup',f)).doctor);nav('/',{replace:true})}catch(x){setErr(x.message)}finally{setBusy(false)}};return <AuthLayout clinic={clinic} title="Set up your clinic workspace." subtitle="Create the first administrator account to get started." points={[[Sparkles,'One-time setup','Takes less than a minute.'],[ShieldCheck,'Secure from the start','Your data never leaves your server.'],[Users,'Ready for your team','Add doctors once you are in.']]}><p className="eyebrow">FIRST-TIME SETUP</p><h1>Create administrator</h1><p className="sub">Set up your clinic account.</p>{err&&<div className="error">{err}</div>}<form onSubmit={go}>{[['name','Full name'],['username','Username'],['email','Email'],['password','Password']].map(([k,l])=><label key={k}>{l}<input type={k==='password'?'password':'text'} required={k!=='email'} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/></label>)}<Btn className="primary full" loading={busy} loadingText="Creating account…"><UserPlus size={17}/> Create administrator</Btn></form></AuthLayout>}
+function Setup({onLogin,clinic}){const[f,setF]=useState({name:'',username:'',password:'',email:''}),[err,setErr]=useState(''),[busy,setBusy]=useState(false);const nav=useNavigate();const go=async e=>{e.preventDefault();setBusy(true);try{await onLogin((await api.post('/auth/setup',f)).doctor);nav('/',{replace:true})}catch(x){setErr(x.message)}finally{setBusy(false)}};return <AuthLayout clinic={clinic} title="Set up your clinic workspace." subtitle="Create the first administrator account to get started." points={[[Clock,'One-time setup','Takes less than a minute.'],[ShieldCheck,'Secure from the start','Your data never leaves your server.'],[Users,'Ready for your team','Add doctors once you are in.']]}><p className="eyebrow">FIRST-TIME SETUP</p><h1>Create administrator</h1><p className="sub">Set up your clinic account.</p>{err&&<div className="error">{err}</div>}<form onSubmit={go}>{[['name','Full name'],['username','Username'],['email','Email'],['password','Password']].map(([k,l])=><label key={k}>{l}<input type={k==='password'?'password':'text'} required={k!=='email'} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/></label>)}<Btn className="primary full" loading={busy} loadingText="Creating account…"><UserPlus size={17}/> Create administrator</Btn></form></AuthLayout>}
 function Forgot({clinic}){const[email,setEmail]=useState(''),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);const go=async e=>{e.preventDefault();setBusy(true);try{const x=await api.post('/auth/forgot',{email});setMsg(x.resetToken?`Development reset token: ${x.resetToken}`:'If the account exists, reset instructions have been prepared.');}finally{setBusy(false)}};return <AuthLayout clinic={clinic}><KeyRound size={30}/><h1>Reset password</h1><p className="sub">Enter the account email.</p>{msg&&<div className="note">{msg}</div>}<form onSubmit={go}><label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><Btn className="primary full" loading={busy} loadingText="Generating…"><Mail size={17}/> Generate reset</Btn></form><p className="auth-foot"><Link to="/login">Back to sign in</Link></p></AuthLayout>}
 function ResetPassword({clinic}){
  const params=new URLSearchParams(window.location.search),
@@ -952,19 +582,19 @@ function ResetPassword({clinic}){
   const rowMenuKey=it.key;
   const rowDate=pay?(pay.ethDate||pay.date):(perTreatment&&t?(t.ethDate||t.date||p.ethDate):p.ethDate);
   return <tr key={it.key} className={perTreatment&&!it.isFirstInTreatment?'payment-continuation-row':''}>
-<td>
+<td className="c-patient">
   <b>{p.patientName||'Untitled draft'}{p.status==='draft'&&<span className="pill draft" style={{marginLeft:6,fontSize:'10px'}} title="Incomplete draft record">Draft</span>}</b>
   <small>{rowDate}</small>
   <small>{pay&&pay.receivedAt?new Date(pay.receivedAt).toLocaleString():(p.createdAt?new Date(p.createdAt).toLocaleString():'')}</small>
 </td>
-<td>{p.cardNumber||' '}</td>
-<td>{(t&&t.ticketNo)||p.ticketNo||' '}</td>
-<td>{procedure}</td>
-<td>{it.isFirstInTreatment?money(fee):<span style={{color:'var(--muted)'}}>—</span>}{!perTreatment&&bal>0&&<span className="pill warn small" style={{marginLeft:6,fontSize:'10px'}} title="Outstanding balance">Bal: {money(bal)}</span>}</td>
-{perTreatment&&<td>{money(paid)}</td>}
-{perTreatment&&<td>{bal>0?<b style={{color:'var(--danger-text)'}}>{money(bal)}</b>:<span style={{color:'var(--muted)'}}>{money(0)}</span>}</td>}
-<td><b>{money(cut)}</b></td>
-{hasActions?<td className="row-actions">
+<td className="c-card" data-label="Card">{p.cardNumber||' '}</td>
+<td className="c-ticket" data-label="Ticket">{(t&&t.ticketNo)||p.ticketNo||' '}</td>
+<td className="c-proc">{procedure}</td>
+<td className="c-fee num" data-label="Fee">{it.isFirstInTreatment?money(fee):<span className="cell-faint">Same treatment</span>}{!perTreatment&&bal>0&&<span className="pill warn small" style={{marginLeft:6,fontSize:'10px'}} title="Outstanding balance">Bal: {money(bal)}</span>}</td>
+{perTreatment&&<td className="c-paid num" data-label="Paid">{money(paid)}</td>}
+{perTreatment&&<td className="c-bal num" data-label="Balance">{bal>0?<b className="amount-due">{money(bal)}</b>:<span className="cell-faint">{money(0)}</span>}</td>}
+<td className="c-cut num" data-label="Cut"><b>{money(cut)}</b></td>
+{hasActions?<td className="row-actions c-actions">
   <button type="button" className={'icon row-menu-toggle'+(menu&&menu.key===rowMenuKey?' is-open':'')} title="More actions" aria-label="More actions" aria-haspopup="menu" aria-expanded={menu&&menu.key===rowMenuKey?'true':'false'} onClick={e=>openMenu(it,e)}>
     <MoreVertical size={16}/>
   </button>
@@ -982,289 +612,18 @@ function ResetPassword({clinic}){
 ),document.body)}
 </div>});
 PatientTable.displayName='PatientTable';
-function LegacyDashboard({clinic}){
-  const[d,setD]=useState();
-  const[err,setErr]=useState('');
-  const[range,setRange]=useState('eth_month');
-  const[months,setMonths]=useState([]);
-  const[cal,setCal]=useState();
-  const[calRef,setCalRef]=useState(null);
-  const[calDay,setCalDay]=useState(null);
-  const[calDayData,setCalDayData]=useState();
-
-  useEffect(()=>{
-    setErr('');
-    api.get('/dashboard?range='+range)
-      .then(setD)
-      .catch(e=>setErr(e.message||'Unable to load dashboard.'));
-  },[range]);
-
-  useEffect(()=>{
-    api.get('/dashboard/monthly')
-      .then(m=>setMonths(m.months||[]))
-      .catch(()=>{});
-  },[]);
-
-  useEffect(()=>{
-    api.get('/dashboard/calendar'+(calRef?`?month=${encodeURIComponent(ETH_MONTHS[calRef.monthIndex-1])}&year=${calRef.year}`:''))
-      .then(setCal).catch(()=>{});
-  },[calRef]);
-
-  useEffect(()=>{
-    if(!cal||!calDay){setCalDayData(undefined);return;}
-    api.get(`/dashboard/calendar?month=${encodeURIComponent(cal.month)}&year=${cal.year}&day=${calDay}`)
-      .then(setCalDayData)
-      .catch(()=>setCalDayData(undefined));
-  },[cal,calDay]);
-
-  if(err)return <div className="error">{err}</div>;
-  if(!d)return <Loading/>;
-  const income=Number(d.rangeIncome||0);
-  const earnings=Number(d.rangeCut||0);
-  const earningPct=income>0?Math.min(100,(earnings/income)*100):0;
-  const trend=[...months].reverse().slice(-7);
-  const trendMax=Math.max(1,...trend.map(m=>Number(m.payable||0)));
-  const calWeekdays=['እሁድ','ሰኞ','ማክሰ','ረቡዕ','ሐሙስ','ዓርብ','ቅዳሜ'];
-  const calLen=cal?ethMonthLength(cal.year,cal.monthIndex):30;
-  const calStart=cal?ethWeekday(cal.year,cal.monthIndex,1):0;
-  const calVisit=cal?Object.fromEntries(cal.days.map(x=>[x.day,x])):{};
-  const calIsCurrent=!!(cal&&d&&cal.month===d.ethToday.month&&cal.year===d.ethToday.year);
-  const stepCal=n=>{if(!cal)return;setCalDay(null);setCalRef(n<0?ethPrevMonth(cal.monthIndex,cal.year):ethNextMonth(cal.monthIndex,cal.year));};
-  const todayCal=()=>{setCalDay(null);setCalRef(null);};
-  const pickDay=day=>setCalDay(cur=>cur===day?null:day);
-
-  return <>
-    <Reveal>
-      <section className="hero">
-        <div className="hero-row">
-          <div>
-            {(clinic?.short||clinic?.name)&&<p className="eyebrow brand">{clinic?.short||clinic?.name}</p>}
-            <h1>Welcome back</h1>
-            <p>{d.ethToday.month} {d.ethToday.day}, {d.ethToday.year} · Here is what's happening across your practice.</p>
-          </div>
-
-        <div className="hero-actions">
-            <Link className="ghost" to="/monthly">
-              <BarChart3 size={17}/>
-              Monthly report
-            </Link>
-            <Link className="primary" to="/patients/new">
-              <Plus size={18}/>
-              New patient
-            </Link>
-          </div>
-        </div>
-      </section>
-    </Reveal>
-
-    <div className="dashboard-toolbar">
-      <div>
-        <span className="dashboard-kicker">Practice overview</span>
-        <h2>Your clinic at a glance</h2>
-      </div>
-
-      <select value={range} onChange={e=>setRange(e.target.value)}>
-        <option value="today">Today</option>
-        <option value="week">Last 7 days</option>
-        <option value="eth_month">Ethiopian month</option>
-        <option value="all">All time</option>
-      </select>
-    </div>
-
-    <div className="dashboard-main-grid">
-
-      <div className="dashboard-main-col">
-
-    <Reveal>
-      <div className="dashboard-pulse">
-        <div className="pulse-cell pulse-cell-accent">
-          <span>Today's earnings</span>
-          <strong><CountUp value={d.todayCut} format={v=>money(v)}/></strong>
-        </div>
-        <div className="pulse-cell">
-          <span>Doctor earnings</span>
-          <strong><CountUp value={d.rangeCut} format={v=>money(v)}/></strong>
-        </div>
-        <div className="pulse-cell">
-          <span>Clinic income</span>
-          <strong><CountUp value={d.rangeIncome} format={v=>money(v)}/></strong>
-        </div>
-        <div className="pulse-cell">
-          <span>Visits</span>
-          <strong><CountUp value={d.count}/></strong>
-        </div>
-        <div className="pulse-cell">
-          <span>Outstanding balance</span>
-          <strong style={{color:Number(d.outstanding)>0?'var(--danger-text)':'inherit'}}>
-            <CountUp value={d.outstanding} format={v=>money(v)}/>
-          </strong>
-        </div>
-        <div className="pulse-share">
-          <div className="pulse-share-head">
-            <span>Your share</span>
-            <b>{earningPct.toFixed(1)}%</b>
-          </div>
-          <div className="dashboard-bar">
-            <div style={{width:`${earningPct}%`}}/>
-          </div>
-          <small>{money(earnings)} of {money(income)}</small>
-        </div>
-      </div>
-    </Reveal>
-
-      <Reveal>
-        <section className="card dashboard-overview-card">
-          <div className="section-head">
-            <div>
-              <span className="dashboard-kicker">Analytics</span>
-              <h2>Earnings trend</h2>
-              <p>Doctor earnings by Ethiopian month</p>
-            </div>
-            <span className="pill"><TrendingUp size={13}/> Based on recorded visits</span>
-          </div>
-
-          {trend.length
-            ?<>
-              <div className="ref-chart" role="img" aria-label="Doctor earnings by month">
-                {trend.map(m=>{
-                  const value=Math.round(Number(m.payable||0));
-                  const h=Math.max(6,Math.round((value/trendMax)*100));
-                  return <div className="ref-chart-col" key={m._id.month+m._id.year}>
-                    <div className="ref-bar-track">
-                      <div
-                        className={m.isCurrent?'ref-bar':'ref-bar muted'}
-                        style={{height:`${h}%`}}
-                        data-label={`${m._id.month} ${m._id.year}: ${money(value)}`}
-                      />
-                    </div>
-                    <span className="ref-chart-label">{m._id.month.slice(0,3)} {String(m._id.year).slice(-2)}</span>
-                  </div>;
-                })}
-              </div>
-
-              <div className="ref-legend">
-                <span><i/>Current month</span>
-                <span><i className="is-muted"/>Earlier months</span>
-              </div>
-            </>
-            :<div className="empty-state">
-              <div className="empty-illustration"><BarChart3 size={26}/></div>
-              <b>No monthly data yet</b>
-              <p>Monthly earnings will appear here once visits are recorded.</p>
-            </div>}
-        </section>
-      </Reveal>
-
-      </div>
-
-      <div className="dashboard-side">
-
-        <Reveal delay={70}>
-          <section className="card dashboard-cal-card">
-            <div className="section-head">
-              <div>
-                <span className="dashboard-kicker">Calendar</span>
-                <h2>{cal?`${cal.month} ${cal.year}`:'Loading…'}</h2>
-                <p>Ethiopian month · visits per day</p>
-              </div>
-              <div className="cal-nav">
-                {calRef&&<button type="button" className="ghost cal-today" onClick={todayCal}>Today</button>}
-                <button type="button" className="icon" aria-label="Previous month" onClick={()=>stepCal(-1)} disabled={!cal}><ChevronLeft size={17}/></button>
-                <button type="button" className="icon" aria-label="Next month" onClick={()=>stepCal(1)} disabled={!cal}><ChevronRight size={17}/></button>
-              </div>
-            </div>
-
-            <div className="cal">
-              <div className="cal-week">
-                {calWeekdays.map(w=><span key={w}>{w}</span>)}
-              </div>
-              <div className="cal-grid">
-                {Array.from({length:calStart},(_,i)=><span key={'b'+i} className="cal-cell cal-blank"/>)}
-                {Array.from({length:calLen},(_,i)=>{
-                  const day=i+1;
-                  const v=calVisit[day];
-                  const isToday=calIsCurrent&&d&&d.ethToday.day===day;
-                  return <button type="button" key={day}
-                    className={'cal-cell'+(isToday?' is-today':'')+(v?' has-visits':'')+(calDay===day?' is-selected':'')}
-                    onClick={()=>pickDay(day)}
-                    aria-pressed={calDay===day}
-                    aria-label={`${cal?cal.month:''} ${day}, ${cal?cal.year:''}${v?` · ${v.count} payment${v.count>1?'s':''}`:' · no payments'}`}>
-                    <span className="cal-num">{day}</span>
-                    {v&&<i className="cal-dot"/>}
-                  </button>;
-                })}
-              </div>
-            </div>
-
-            <div className="dashboard-finance-summary cal-summary">
-              <div>
-                <span>Payments this month</span>
-                <b>{cal?cal.totalVisits:0}</b>
-              </div>
-              <div>
-                <span>Clinic income</span>
-                <b>{money(cal?cal.totalIncome:0)}</b>
-              </div>
-            </div>
-          </section>
-        </Reveal>
-
-      </div>
-
-    </div>
-
-    <Reveal>
-      <section className="card dashboard-recent-card">
-
-        <div className="section-head">
-          <div>
-            <span className="dashboard-kicker">Recent activity</span>
-            <h2>Recent patients</h2>
-            <p>Latest recorded visits</p>
-          </div>
-
-          <Link to="/patients" className="ghost">
-            View all
-          </Link>
-        </div>
-
-        {d.recent?.length
-          ?<PatientTable rows={d.recent}/>
-          :<div className="empty-state">
-            <div className="empty-illustration"><ClipboardList size={28}/></div>
-            <b>No visits recorded</b>
-            <p>Record your first patient visit to see it appear here.</p>
-            <Link className="primary" to="/patients/new" style={{marginTop:'6px'}}>
-              <Plus size={17}/>New patient
-            </Link>
-          </div>}
-
-      </section>
-    </Reveal>
-
-    <Modal open={!!calDay} onClose={()=>setCalDay(null)}
-      title={calDay&&cal?`${cal.month} ${calDay}, ${cal.year}`:'Visits'}
-      subtitle={calDayData?`${calDayData.count} payment${calDayData.count===1?'':'s'} · clinic income ${money(calDayData.income)}`:'Loading…'}>
-      {calDayData
-        ? (calDayData.patients.length
-          ? <ul className="cal-list cal-list-modal">
-              {calDayData.patients.map((p,idx)=><li key={`${p._id||''}|${p.treatmentId||''}|${p.ethDate||''}|${p.amount??''}|${idx}`}>
-                <div className="cal-list-main">
-                  <b>{p.patientName}</b>
-                  <span>{p.procedure||'—'}{p.cardNumber?` · ${p.cardNumber}`:''}</span>
-                </div>
-                <div className="cal-list-fig">
-                  <b>{money(p.totalFee)}</b>
-                  <span>{money(p.myEarning)}</span>
-                </div>
-              </li>)}
-            </ul>
-          : <div className="cal-empty">No payments recorded on this date.</div>)
-        : <div className="cal-empty">Loading…</div>}
-    </Modal>
-  </>
+function greetingFor(date=new Date()){
+  const h=date.getHours();
+  return h<12?'Good morning':h<17?'Good afternoon':'Good evening';
 }
-function Dashboard({clinic}){
+function doctorTitle(name=''){
+  const first=String(name).trim().split(/\s+/)[0]||'';
+  if(!first)return '';
+  return /^dr\.?$/i.test(first)?String(name).trim().replace(/^dr\.?\s*/i,'Dr. ').split(/\s+/).slice(0,2).join(' '):`Dr. ${first}`;
+}
+const RANGES=[['today','Today'],['week','7 days'],['eth_month','Month'],['all','All time']];
+
+function Dashboard({clinic,doctor}){
   const[d,setD]=useState();
   const[err,setErr]=useState('');
   const[range,setRange]=useState('eth_month');
@@ -1273,6 +632,7 @@ function Dashboard({clinic}){
   const[calRef,setCalRef]=useState(null);
   const[calDay,setCalDay]=useState(null);
   const[calDayData,setCalDayData]=useState();
+  const go=useTransitionNavigate();
 
   useEffect(()=>{
     setErr('');
@@ -1304,130 +664,146 @@ function Dashboard({clinic}){
   if(!d)return <Loading/>;
 
   const recent=d.recent||[];
-  const settled=recent.filter(p=>Number(p.balance||0)<=0).length;
-  const partial=recent.filter(p=>Number(p.balance||0)>0).length;
-  const dueRows=recent.filter(p=>Number(p.balance||0)>0);
+  const owes=p=>Number(p.balance||0)>0;
+  const settled=recent.filter(p=>!owes(p)).length;
+  const partial=recent.filter(owes).length;
   const pendingClosures=months.filter(m=>m.canClose&&!m.closed);
-  const pendingTotal=pendingClosures.reduce((a,m)=>a+Number(m.payable||0),0);
-  const trend=[...months].reverse().slice(-7);
-  const trendKeys=trend.map(m=>`${m._id.month} ${String(m._id.year).slice(-2)}`);
-  const trendCounts=Object.fromEntries(trend.map((m,i)=>[trendKeys[i],Number(m.count||0)]));
-  const weeklyTotal=trend.reduce((a,m)=>a+Number(m.count||0),0);
-  const busiest=trend.reduce((a,m)=>Number(m.count||0)>Number(a?.count||0)?m:a,trend[0]);
-  const ringTotal=recent.length;
-  const ringConfirmed=settled;
-  const ringAwaiting=partial;
-  const ringProposed=0;
-  const attentionAll=dueRows.length+pendingClosures.length;
+  // The last 7 Ethiopian months up to this one, with empty months shown as zero.
+  // Pagume (the short 13th month) only appears when it had visits.
+  const monthCounts=new Map(months.map(m=>[`${m._id.month} ${m._id.year}`,Number(m.count||0)]));
+  const currentKey=`${d.ethToday.month} ${d.ethToday.year}`;
+  const points=[];
+  for(let ref={monthIndex:d.ethToday.monthIndex,year:d.ethToday.year};points.length<7;ref=ethPrevMonth(ref.monthIndex,ref.year)){
+    const label=ETH_MONTHS[ref.monthIndex-1];
+    const key=`${label} ${ref.year}`;
+    if(ref.monthIndex===13&&!monthCounts.get(key))continue;
+    points.unshift({key,label,year:ref.year,value:monthCounts.get(key)||0});
+  }
+  const trendTotal=points.reduce((a,p)=>a+p.value,0);
+  const busiest=points.reduce((a,p)=>p.value>(a?.value||0)?p:a,null);
+
+  const attentionAll=recent.filter(owes).length+pendingClosures.length;
   const attention=[
-    ...dueRows.slice(0,4).map(p=>({
+    ...recent.filter(owes).slice(0,4).map(p=>({
       key:'p'+(p._id||p.cardNumber),
       name:p.patientName,
-      meta:`${p.procedure||'Visit'} · ${money(p.balance)} due`,
-      tone:'muted',
+      meta:`${p.procedure||'Visit'}, ${money(p.balance)} due`,
+      tone:'orange',
       pill:'Balance due',
       to:`/patients/edit/${p._id}`
     })),
     ...pendingClosures.slice(0,4).map(m=>({
       key:'m'+m._id.month+m._id.year,
       name:`${m._id.month} ${m._id.year}`,
-      meta:`${money(m.payable)} ready to close`,
-      tone:'muted',
+      meta:`${money(m.payable)} ready to pay and close`,
+      tone:'blue',
       pill:'Close month',
-      to:'/monthly'
+      to:'/monthly',
+      month:true
     }))
-  ].slice(0,4);
-  const shortMoney=v=>{
-    const n=Number(v||0);
-    return n>=1e6?`${(n/1e6).toFixed(1)}M`:n>=1e3?`${(n/1e3).toFixed(1)}k`:String(Math.round(n));
-  };
+  ].slice(0,5);
+
   const calWeekdays=['እሁድ','ሰኞ','ማክሰ','ረቡዕ','ሐሙስ','ዓርብ','ቅዳሜ'];
   const calLen=cal?ethMonthLength(cal.year,cal.monthIndex):30;
   const calStart=cal?ethWeekday(cal.year,cal.monthIndex,1):0;
   const calVisit=cal?Object.fromEntries(cal.days.map(x=>[x.day,x])):{};
-  const calIsCurrent=!!(cal&&d&&cal.month===d.ethToday.month&&cal.year===d.ethToday.year);
+  const calIsCurrent=!!(cal&&cal.month===d.ethToday.month&&cal.year===d.ethToday.year);
   const stepCal=n=>{if(!cal)return;setCalDay(null);setCalRef(n<0?ethPrevMonth(cal.monthIndex,cal.year):ethNextMonth(cal.monthIndex,cal.year));};
   const todayCal=()=>{setCalDay(null);setCalRef(null);};
   const pickDay=day=>setCalDay(cur=>cur===day?null:day);
-  const rangeLabel={today:'Today',week:'Last 7 days',eth_month:'This month',all:'All time'}[range] || 'This month';
-  const curPeriod = d.periods ? d.periods[range === 'eth_month' ? 'month' : range] : null;
-  const curIncome = curPeriod ? curPeriod.income : (d.rangeIncome || 0);
-  const curCut = curPeriod ? curPeriod.cut : (d.rangeCut || 0);
-  const curVisits = curPeriod ? curPeriod.count : (d.count || 0);
+
+  const rangeLabel={today:'Today',week:'Last 7 days',eth_month:'This month',all:'All time'}[range]||'This month';
+  const curPeriod=d.periods?d.periods[range==='eth_month'?'month':range]:null;
+  const curIncome=curPeriod?curPeriod.income:(d.rangeIncome||0);
+  const curCut=curPeriod?curPeriod.cut:(d.rangeCut||0);
+  const curVisits=curPeriod?curPeriod.count:(d.count||0);
+  const outstanding=Number(d.outstanding||0);
+  const birr=v=>Math.round(Number(v||0)).toLocaleString();
+  const monthVisits=d.periods?.month?.count??curVisits;
+  const today=new Date();
+  const gregLabel=today.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'});
+  const ethLabel=`${d.ethToday.day} ${d.ethToday.month} ${d.ethToday.year}`;
+  const title=doctorTitle(doctor?.name);
+
+  const kpis=[
+    {key:'visits',label:'Visits',value:curVisits,format:v=>Math.round(v).toLocaleString(),detail:rangeLabel,icon:Users,tone:'blue',to:'/patients'},
+    {key:'income',label:'Money made',value:curIncome,format:birr,unit:'ETB',detail:rangeLabel,icon:ReceiptText,tone:'green',to:'/monthly'},
+    {key:'cut',label:"Doctor's cut",value:curCut,format:birr,unit:'ETB',detail:rangeLabel,icon:TrendingUp,tone:'muted',to:'/monthly'},
+    {key:'owed',label:'Outstanding',value:outstanding,format:birr,unit:'ETB',detail:outstanding>0?'Still owed':'All settled',icon:AlertCircle,tone:outstanding>0?'orange':'green',to:'/balances'},
+  ];
 
   return <div className="dash">
-    <div className="dash-grid">
-      <div className="dash-primary-row">
-      <section className="dash-panel flow-panel recent-visits">
+    <header className="dash-hero">
+      <div>
+        <p className="dash-date meta-row"><span>{gregLabel}</span><span>{ethLabel}</span></p>
+        <h1>{greetingFor(today)}{title?`, ${title}`:''}</h1>
+        <p className="dash-sub">
+          {monthVisits} visit{monthVisits===1?'':'s'} this month
+          {outstanding>0?`, ${money(outstanding)} still to collect.`:'. Every balance is settled.'}
+        </p>
+      </div>
+      <NavTo className="primary dash-add" to="/patients/new"><Plus size={18}/> Add patient</NavTo>
+    </header>
+
+    <section className="dash-section" aria-labelledby="pulse-title">
+      <div className="dash-section-head">
+        <h2 id="pulse-title">Clinic pulse</h2>
+        <div className="seg" role="tablist" aria-label="Dashboard range">
+          {RANGES.map(([key,label])=>
+            <button key={key} type="button" role="tab" aria-selected={range===key} className={'seg-btn'+(range===key?' active':'')} onClick={()=>setRange(key)}>{label}</button>
+          )}
+        </div>
+      </div>
+      <div className="pulse-metrics stagger">
+        {kpis.map(k=>
+          <button type="button" key={k.key} className={'pulse-metric kpi-'+k.key} onClick={()=>go(k.to)} title={`Open ${k.to==='/'?'home':k.to.slice(1)}`}>
+            <span className={'pm-icon tone-'+k.tone}><k.icon size={22}/></span>
+            <span className="pm-copy">
+              <small>{k.label}</small>
+              <b><CountUp value={Number(k.value||0)} format={k.format}/>{k.unit&&<em> {k.unit}</em>}</b>
+              <span className="pm-detail">{k.detail}</span>
+            </span>
+            <ChevronRight size={18} className="card-chevron"/>
+          </button>
+        )}
+      </div>
+    </section>
+
+    <div className="dash-row">
+      <section className="dash-panel flow-panel">
         <header className="dash-panel-head">
           <div>
             <h2>Recent visits</h2>
-            <p className="dph-sub">Live ledger · {d.ethToday.month} {d.ethToday.day}, {d.ethToday.year}</p>
+            <p className="dph-sub">The last {recent.length||''} patients recorded</p>
           </div>
-          <div className="dph-side">
-            <span className="live-dot">Live</span>
-            <Link className="primary small" to="/patients/new"><Plus size={14}/> Add patient</Link>
-          </div>
+          <button type="button" className="text-btn" onClick={()=>go('/patients')}>All patients <ChevronRight size={15}/></button>
         </header>
         <div className="flow-body">
-          <ActivityRing total={ringTotal} confirmed={ringConfirmed} awaiting={ringAwaiting} proposed={ringProposed} label="visits"/>
+          <div className="flow-ring">
+            <SettledRing settled={settled} partial={partial}>
+              <strong><CountUp value={recent.length}/></strong>
+              <span>recent visits</span>
+            </SettledRing>
+            <div className="ring-legend">
+              <span className="lg tone-green"><i/>Settled <b>{settled}</b></span>
+              <span className="lg tone-orange"><i/>Partly paid <b>{partial}</b></span>
+            </div>
+          </div>
           <div className="flow-list">
-            {recent.length?recent.slice(0,4).map(p=>
-              <Link className="flow-row" key={p._id||p.cardNumber} to={`/patients/edit/${p._id}`}>
+            {recent.length?recent.slice(0,5).map(p=>
+              <button type="button" className="flow-row" key={p._id||p.cardNumber} onClick={()=>go(`/patients/edit/${p._id}`)}>
                 <span className="flow-time">{(p.ethDate||p.gregDate||'').replace(/\s+\d{4}$/,'')}</span>
-                <span className={'flow-dot '+(Number(p.balance||0)>0?'awaiting':'confirmed')}/>
                 <span className="flow-name">
                   <b>{p.patientName}</b>
-                  <small>{p.cardNumber||'—'} · {p.procedure||'Visit'}</small>
+                  <small>{[p.cardNumber,p.procedure||'Visit'].filter(Boolean).join(', ')}</small>
                 </span>
-                <Pill tone="muted">{Number(p.balance||0)>0?'Partial':'Settled'}</Pill>
-              </Link>
+                <Pill tone={owes(p)?'orange':'green'}>{owes(p)?'Partly paid':'Settled'}</Pill>
+              </button>
             ):<div className="empty-state">
               <div className="es-icon"><CalendarDays size={21}/></div>
               <b>No visits yet</b>
               <p>Record your first patient visit to see it here.</p>
             </div>}
-          </div>
-        </div>
-        <footer className="flow-foot">
-          <span className="flow-stat confirmed"><b>{settled}</b> settled</span>
-          <span className="flow-stat awaiting"><b>{partial}</b> partial</span>
-          <span className="flow-stat proposed"><b>{recent.length}</b> recent visits</span>
-        </footer>
-      </section>
-
-      <section className="dash-panel pulse-panel">
-        <header className="dash-panel-head">
-          <div>
-            <h2>Clinic pulse</h2>
-            <p className="dph-sub">Operational health · {rangeLabel}</p>
-          </div>
-          <div className="dph-side">
-            <select className="dash-range" value={range} onChange={e=>setRange(e.target.value)} aria-label="Dashboard range">
-              <option value="today">Today</option>
-              <option value="week">Last 7 days</option>
-              <option value="eth_month">This month</option>
-              <option value="all">All time</option>
-            </select>
-            <span className="live-dot">Stable</span>
-          </div>
-        </header>
-        <div className="pulse-wave"><PulseWave/></div>
-        <div className="pulse-metrics">
-          <div className="pulse-metric" title={`Visits: ${curVisits}`}>
-            <span className="pm-icon blue"><Users size={16}/></span>
-            <b>{curVisits}</b>
-            <small>Visits</small>
-          </div>
-          <div className="pulse-metric" title={`Money made: ${money(curIncome)}`}>
-            <span className="pm-icon cyan"><ReceiptText size={16}/></span>
-            <b>{shortMoney(curIncome)}</b>
-            <small>Money made</small>
-          </div>
-          <div className="pulse-metric" title={`Doctor's cut: ${money(curCut)}`}>
-            <span className="pm-icon amber"><TrendingUp size={16}/></span>
-            <b>{shortMoney(curCut)}</b>
-            <small>Doctor's cut</small>
           </div>
         </div>
       </section>
@@ -1436,27 +812,27 @@ function Dashboard({clinic}){
         <header className="dash-panel-head">
           <div>
             <h2>{cal?`${cal.month} ${cal.year}`:'Ethiopian calendar'}</h2>
-            <p className="dph-sub">Visits per day · tap a day to see payments</p>
+            <p className="dph-sub">Tap a day to see its payments</p>
           </div>
           <div className="dph-side">
-            {calRef&&<button type="button" className="dash-link" onClick={todayCal}>Today</button>}
-            <button type="button" className="icon-btn sm" aria-label="Previous month" onClick={()=>stepCal(-1)} disabled={!cal}><ChevronLeft size={16}/></button>
-            <button type="button" className="icon-btn sm" aria-label="Next month" onClick={()=>stepCal(1)} disabled={!cal}><ChevronRight size={16}/></button>
+            {calRef&&<button type="button" className="text-btn" onClick={todayCal}>Today</button>}
+            <button type="button" className="icon-btn sm" aria-label="Previous month" onClick={()=>stepCal(-1)} disabled={!cal}><ChevronLeft size={17}/></button>
+            <button type="button" className="icon-btn sm" aria-label="Next month" onClick={()=>stepCal(1)} disabled={!cal}><ChevronRight size={17}/></button>
           </div>
         </header>
         <div className="cal">
           <div className="cal-week">{calWeekdays.map(w=><span key={w}>{w}</span>)}</div>
-          <div className="cal-grid">
+          <div className="cal-grid" key={cal?`${cal.month}${cal.year}`:'cal'}>
             {Array.from({length:calStart},(_,i)=><span key={'b'+i} className="cal-cell cal-blank"/>)}
             {Array.from({length:calLen},(_,i)=>{
               const day=i+1;
               const v=calVisit[day];
-              const isToday=calIsCurrent&&d&&d.ethToday.day===day;
+              const isToday=calIsCurrent&&d.ethToday.day===day;
               return <button type="button" key={day}
                 className={'cal-cell'+(isToday?' is-today':'')+(v?' has-visits':'')+(calDay===day?' is-selected':'')}
                 onClick={()=>pickDay(day)}
                 aria-pressed={calDay===day}
-                aria-label={`${cal?cal.month:''} ${day}, ${cal?cal.year:''}${v?` · ${v.count} payment${v.count>1?'s':''}`:' · no payments'}`}>
+                aria-label={`${cal?cal.month:''} ${day}, ${cal?cal.year:''}: ${v?`${v.count} payment${v.count>1?'s':''}`:'no payments'}`}>
                 <span className="cal-num">{day}</span>
                 {v&&<i className="cal-dot"/>}
               </button>;
@@ -1464,25 +840,24 @@ function Dashboard({clinic}){
           </div>
         </div>
       </section>
-      </div>
+    </div>
 
-      <div className="dash-secondary-row">
+    <div className="dash-row secondary">
       <section className="dash-panel rhythm-panel">
         <header className="dash-panel-head">
           <div>
             <h2>Monthly rhythm</h2>
-            <p className="dph-sub">Visit load across Ethiopian months</p>
+            <p className="dph-sub">Visits across the last 7 Ethiopian months</p>
           </div>
           <div className="rhythm-total">
-            <strong>{weeklyTotal}</strong>
+            <strong><CountUp value={trendTotal}/></strong>
             <span>visits</span>
           </div>
         </header>
-        {trend.length
-          ?<WeeklyRhythm counts={trendCounts} days={trendKeys}/>
-          :<div className="empty-state"><div className="es-icon"><BarChart3 size={21}/></div><b>No monthly data</b><p>Monthly visits will appear once visits are recorded.</p></div>}
+        <MonthBars points={points} currentKey={currentKey} onSelect={()=>go('/monthly')}/>
         <footer className="rhythm-foot">
-          <span className="rhythm-chip"><Sparkles size={13}/> Busiest · {busiest?busiest._id.month:'—'}</span>
+          {busiest&&busiest.value>0&&<span className="rhythm-chip"><TrendingUp size={14}/> Busiest month: {busiest.label} ({busiest.value})</span>}
+          <button type="button" className="text-btn" onClick={()=>go('/monthly')}>Monthly report <ChevronRight size={15}/></button>
         </footer>
       </section>
 
@@ -1490,36 +865,38 @@ function Dashboard({clinic}){
         <header className="dash-panel-head">
           <div>
             <h2>Needs attention</h2>
-            <p className="dph-sub">Balances and monthly closures that need a human touch</p>
+            <p className="dph-sub">Balances to collect and months to close</p>
           </div>
-          <div className="dph-side">
-            <span className="attn-count">{attentionAll}</span>
-          </div>
+          {attentionAll>0&&<button type="button" className="attn-link" onClick={()=>go('/balances')} aria-label={`${attentionAll} items, open balances`}>
+            <span className="rail-badge">{attentionAll}</span><ChevronRight size={16}/>
+          </button>}
         </header>
         <div className="attention-list">
           {attention.length?attention.map(item=>
-            <div className="attention-row" key={item.key}>
-              <Avatar name={item.name} size={38}/>
-              <div className="attention-main">
+            <button type="button" className="attention-row" key={item.key} onClick={()=>go(item.to)}>
+              {item.month
+                ?<span className="tile tone-blue attn-tile"><CalendarDays size={18}/></span>
+                :<Avatar name={item.name} size={38}/>}
+              <span className="attention-main">
                 <b>{item.name}</b>
                 <small>{item.meta}</small>
-              </div>
+              </span>
               <Pill tone={item.tone}>{item.pill}</Pill>
-            </div>
-          ):<div className="empty-state"><div className="es-icon"><ShieldCheck size={21}/></div><b>All clear</b><p>No balances or closures need attention today.</p></div>}
+              <ChevronRight size={17} className="card-chevron"/>
+            </button>
+          ):<div className="empty-state"><div className="es-icon tone-green"><ShieldCheck size={21}/></div><b>All clear</b><p>No balances or closures need attention.</p></div>}
         </div>
       </section>
-      </div>
     </div>
 
     <Modal open={!!calDay} onClose={()=>setCalDay(null)}
-      title={calDay&&cal?`${cal.month} ${calDay}, ${cal.year}`:'Visits'}
-      subtitle={calDayData?`${calDayData.count} payment${calDayData.count===1?'':'s'} · clinic income ${money(calDayData.income)}`:'Loading…'}>
+      title={calDay&&cal?`${calDay} ${cal.month} ${cal.year}`:'Payments'}
+      subtitle={calDayData?`${calDayData.count} payment${calDayData.count===1?'':'s'}, clinic income ${money(calDayData.income)}`:'Loading…'}>
       {calDayData
         ? (calDayData.patients.length
           ? <ul className="cal-list cal-list-modal">
               {calDayData.patients.map((p,idx)=><li key={`${p._id||''}|${p.treatmentId||''}|${p.ethDate||''}|${p.amount??''}|${idx}`}>
-                <div className="cal-list-main"><b>{p.patientName}</b><span>{p.procedure||'—'}{p.cardNumber?` · ${p.cardNumber}`:''}</span></div>
+                <div className="cal-list-main"><b>{p.patientName}</b><span>{[p.procedure,p.cardNumber].filter(Boolean).join(', ')}</span></div>
                 <div className="cal-list-fig"><b>{money(p.totalFee)}</b><span>{money(p.myEarning)}</span></div>
               </li>)}
             </ul>
@@ -2057,7 +1434,7 @@ function PatientForm(){
   return <>
     <PageHead
       title={addingTreatment?'New treatment':editing?'Edit patient':'New patient'}
-      subtitle={addingTreatment?`Record an additional treatment for ${fullName||'this patient'}.`:editing?(f.status==='draft'?'This is a draft — complete the details and save to finalize it.':'Update the patient visit record.'):'Record a new patient visit.'}
+      subtitle={addingTreatment?`Record an additional treatment for ${fullName||'this patient'}.`:editing?(f.status==='draft'?'This is a draft. Complete the details and save to finalize it.':'Update the patient visit record.'):'Record a new patient visit.'}
       action={
         <button type="button" className="ghost page-head-back" onClick={()=>nav('/patients')}>
           <ChevronLeft size={16}/>
@@ -2356,7 +1733,7 @@ function PatientForm(){
               {baseTreatments.map((bt,bi)=>(
                 <div key={bt._id||bi} className="patient-existing-item">
                   <b>{bt.procedure}</b>
-                  <small>{bt.ticketNo?`Ticket #${bt.ticketNo} · `:''}Fee {money(bt.totalFee)} · Received {money(bt.paidAmount)} · Balance {money(bt.balance)}</small>
+                  <small>{bt.ticketNo?`Ticket #${bt.ticketNo}, `:''}Fee {money(bt.totalFee)}, received {money(bt.paidAmount)}, balance {money(bt.balance)}</small>
                 </div>
               ))}
             </div>
@@ -2364,9 +1741,9 @@ function PatientForm(){
         )}
 
         <div className="summary-rows">
-          <div className="summary-row"><span>Patient</span><b>{fullName||'—'}</b></div>
-          <div className="summary-row"><span>Date</span><b>{f.ethDate||f.gregDate||'—'}</b></div>
-          <div className="summary-row"><span>Card</span><b>{f.cardNumber||'—'}</b></div>
+          <div className="summary-row"><span>Patient</span><b>{fullName||'Not set'}</b></div>
+          <div className="summary-row"><span>Date</span><b>{f.ethDate||f.gregDate||'Not set'}</b></div>
+          <div className="summary-row"><span>Card</span><b>{f.cardNumber||'Not set'}</b></div>
           <div className="summary-row"><span>Treatments</span><b>{treatments.filter(t=>t.procedure.trim()).length||1}</b></div>
           <div className="summary-row"><span>Doctor cut</span><b>{Number(f.doctorPct||0).toFixed(1)}%</b></div>
         </div>
@@ -2512,7 +1889,7 @@ function ReceivePaymentModal({patient,treatment,onClose,onSuccess}){
     open={true}
     onClose={onClose}
     title="Receive payment"
-    subtitle={`${treatment.procedure} · ${patient.patientName}`}
+    subtitle={`${treatment.procedure} for ${patient.patientName}`}
   >
     <form onSubmit={submit}>
       {err&&<div className="error">{err}</div>}
@@ -2688,7 +2065,7 @@ function PaymentHistoryModal({patient,treatment,onClose,onChanged}){
     onClose={onClose}
     wide
     title="Payment history"
-    subtitle={`${treatment.procedure} · ${patient.patientName}`}
+    subtitle={`${treatment.procedure} for ${patient.patientName}`}
   >
     <div className="payment-history-wrap">
       <div className="payment-summary-box">
@@ -2779,7 +2156,7 @@ function PaymentHistoryModal({patient,treatment,onClose,onChanged}){
                           style={{maxWidth:110}}
                         />
                       ):(
-                        p.ticketNo||treatment.ticketNo||'—'
+                        p.ticketNo||treatment.ticketNo||'None'
                       )}
                     </td>
                     <td>
@@ -2790,12 +2167,12 @@ function PaymentHistoryModal({patient,treatment,onClose,onChanged}){
                           onChange={e=>setForm(f=>({...f,note:e.target.value}))}
                         />
                       ):(
-                        p.note||'—'
+                        p.note||'None'
                       )}
                     </td>
                     <td>
                       <small style={{color:'var(--muted)'}}>
-                        {p.receivedAt?new Date(p.receivedAt).toLocaleString():'—'}
+                        {p.receivedAt?new Date(p.receivedAt).toLocaleString():'Unknown'}
                       </small>
                     </td>
                     <td style={{textAlign:'right'}}>
@@ -3240,7 +2617,7 @@ function Monthly(){
 
                       {m.isCurrent ? (
                         <small className="monthly-current-text">
-                          <span className="monthly-live-dot" aria-hidden="true"/>
+                          
                           Current month
                         </small>
                       ) : (
@@ -3420,7 +2797,7 @@ function Doctors(){
       setRowBusy('sw:'+d._id);
       try{
         await api.post('/doctors/'+d._id+'/switch',{password:p});
-        toast('Switched account — reload to continue');
+        toast('Switched account. Reload to continue.');
       }catch(e){
         toast(e.message,'error');
       }finally{
@@ -3453,7 +2830,7 @@ function Doctors(){
               <div className="summary-rows">
                 <div className="summary-row">
                   <span>Email</span>
-                  <b>{d.email||'—'}</b>
+                  <b>{d.email||'Not set'}</b>
                 </div>
                 <div className="summary-row">
                   <span>Base salary</span>
@@ -3689,7 +3066,7 @@ function Backup(){
         <div><small>Last automatic backup</small>
           <b style={status?.lastAutomaticBackup&&!status.lastAutomaticBackup.ok?{color:'var(--danger)'}:undefined}>
             {loading?'…':status?.lastAutomaticBackup
-              ?(status.lastAutomaticBackup.ok?'Successful · '+status.lastAutomaticBackup.ethDate:'Failed · '+status.lastAutomaticBackup.ethDate)
+              ?(status.lastAutomaticBackup.ok?'Successful on '+status.lastAutomaticBackup.ethDate:'Failed on '+status.lastAutomaticBackup.ethDate)
               :'No automatic run yet'}
           </b>
         </div>
@@ -3805,7 +3182,7 @@ function Backup(){
             Schedule
           </span>
           <b style={{display:'block',fontSize:'14px'}}>
-            Daily · set in Notifications
+            Daily, set in Notifications
           </b>
         </div>
       </div>
@@ -3998,12 +3375,12 @@ setF({
               <b>Last monthly report run</b>
               <span>
                 {!lastMonthly&&'No run recorded yet. Deploy the latest server code so reports record their outcome here.'}
-                {lastMonthly&&lastMonthly.skipped&&('Skipped on '+lastMonthly.ethDate+' — not Ethiopian month end.'+
+                {lastMonthly&&lastMonthly.skipped&&('Skipped on '+lastMonthly.ethDate+'. It is not the end of an Ethiopian month.'+
                   (lastMonthly.reason?' ('+lastMonthly.reason+')':''))}
                 {lastMonthly&&!lastMonthly.skipped&&(
                   (lastMonthly.telegram||[]).length
-                   ? ('Ran on '+lastMonthly.ethDate+' · '+(lastMonthly.telegram||[]).map(t=>t.doctor+': '+(t.sent?'sent':(t.reason||'failed'))).join(' · '))
-                   : 'Ran on '+lastMonthly.ethDate+' — no doctors with Telegram enabled.'
+                   ? ('Ran on '+lastMonthly.ethDate+'. '+(lastMonthly.telegram||[]).map(t=>t.doctor+': '+(t.sent?'sent':(t.reason||'failed'))).join(', '))
+                   : 'Ran on '+lastMonthly.ethDate+'. No doctors have Telegram enabled.'
                 )}
               </span>
             </div>
@@ -4309,7 +3686,7 @@ function SettingsPage(){
       );
     };
   },[doctor]);
-if(doctor===undefined&&!setup)return <Loading/>;if(setup)return <Setup clinic={clinic} onLogin={d=>{setSetup(false);setDoctor(d)}}/>;if(!doctor)return <Routes><Route path="/forgot" element={<Forgot clinic={clinic}/>}/><Route path="/reset-password" element={<ResetPassword clinic={clinic}/>}/><Route path="*" element={<Login onLogin={setDoctor} clinic={clinic}/>}/></Routes>;return <Shell doctor={doctor} clinic={clinic} onLogout={async()=>{await api.post('/auth/logout',{});setDoctor(null)}}><Routes><Route path="/" element={<Dashboard clinic={clinic}/>}/><Route path="/patients" element={<Patients/>}/><Route path="/patients/new" element={<PatientForm/>}/><Route path="/patients/edit/:id" element={<PatientForm/>}/><Route path="/patients/:id/treatment/new" element={<PatientForm/>}/><Route path="/balances" element={<OutstandingBalances/>}/><Route path="/outstanding-balances" element={<Navigate to="/balances" replace/>}/><Route path="/monthly" element={<Monthly/>}/><Route path="/doctors" element={doctor.role==='admin'?<Doctors/>:<Navigate to="/"/>}/><Route path="/backup" element={doctor.role==='admin'?<Backup/>:<Navigate to="/"/>}/><Route path="/notifications" element={doctor.role==='admin'?<NotificationsPage/>:<Navigate to="/"/>}/><Route path="/settings" element={doctor.role==='admin'?<SettingsPage/>:<Navigate to="/"/>}/><Route path="*" element={<Navigate to="/"/>}/></Routes></Shell>}
+if(doctor===undefined&&!setup)return <Loading/>;if(setup)return <Setup clinic={clinic} onLogin={d=>{setSetup(false);setDoctor(d)}}/>;if(!doctor)return <Routes><Route path="/forgot" element={<Forgot clinic={clinic}/>}/><Route path="/reset-password" element={<ResetPassword clinic={clinic}/>}/><Route path="*" element={<Login onLogin={setDoctor} clinic={clinic}/>}/></Routes>;return <Shell doctor={doctor} clinic={clinic} onLogout={async()=>{await api.post('/auth/logout',{});setDoctor(null)}}><Routes><Route path="/" element={<Dashboard clinic={clinic} doctor={doctor}/>}/><Route path="/patients" element={<Patients/>}/><Route path="/patients/new" element={<PatientForm/>}/><Route path="/patients/edit/:id" element={<PatientForm/>}/><Route path="/patients/:id/treatment/new" element={<PatientForm/>}/><Route path="/balances" element={<OutstandingBalances/>}/><Route path="/outstanding-balances" element={<Navigate to="/balances" replace/>}/><Route path="/monthly" element={<Monthly/>}/><Route path="/doctors" element={doctor.role==='admin'?<Doctors/>:<Navigate to="/"/>}/><Route path="/backup" element={doctor.role==='admin'?<Backup/>:<Navigate to="/"/>}/><Route path="/notifications" element={doctor.role==='admin'?<NotificationsPage/>:<Navigate to="/"/>}/><Route path="/settings" element={doctor.role==='admin'?<SettingsPage/>:<Navigate to="/"/>}/><Route path="*" element={<Navigate to="/"/>}/></Routes></Shell>}
 createRoot(document.getElementById('root')).render(<BrowserRouter><ToastProvider><App/></ToastProvider></BrowserRouter>);
 
 

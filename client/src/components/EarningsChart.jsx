@@ -16,7 +16,9 @@ export default function EarningsChart({data}){
       <YAxis tick={{fill:'var(--faint)',fontSize:11}} axisLine={false} tickLine={false}/>
       <Tooltip
         formatter={v=>[money(v),'Doctor earnings']}
-        contentStyle={{background:'var(--surface)',border:'1px solid var(--line)',borderRadius:'12px',fontSize:'12px',boxShadow:'var(--shadow-2)'}}
+        separator=": "
+        cursor={{stroke:'var(--line-2)'}}
+        contentStyle={{background:'var(--surface-raised)',border:0,borderRadius:'14px',fontSize:'12px',boxShadow:'var(--shadow-lg)'}}
         labelStyle={{color:'var(--muted)',fontWeight:600}}
       />
       <Area type="monotone" dataKey="earnings" stroke="var(--accent)" strokeWidth={2.5} fill="url(#earningsFill)"/>
