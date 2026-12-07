@@ -9,8 +9,9 @@
   color-scheme: light;
 
   --ios-blue: #007aff;
-  --ios-green: #34c759;
-  --ios-orange: #ff9500;
+  /* No green or orange in Hakim Log: "done" states are grey, "owed / to do" states are blue. */
+  --ios-green: #8e8e93;
+  --ios-orange: #007aff;
   --ios-red: #ff3b30;
   --ios-gray: #8e8e93;
 
@@ -36,9 +37,9 @@
   --blue-strong: #0066d6;
   --blue-ink: #0062cc;
   --green: var(--ios-green);
-  --green-ink: #1f8a3b;
+  --green-ink: #48484a;
   --orange: var(--ios-orange);
-  --orange-ink: #b35c00;
+  --orange-ink: #0062cc;
   --red: var(--ios-red);
   --red-ink: #d70015;
 
@@ -142,8 +143,8 @@
   color-scheme: dark;
 
   --ios-blue: #0a84ff;
-  --ios-green: #30d158;
-  --ios-orange: #ff9f0a;
+  --ios-green: #8e8e93;
+  --ios-orange: #0a84ff;
   --ios-red: #ff453a;
 
   --bg: #000000;
@@ -166,8 +167,8 @@
 
   --blue-strong: #3395ff;
   --blue-ink: #409cff;
-  --green-ink: #30d158;
-  --orange-ink: #ffb340;
+  --green-ink: #c7c7cc;
+  --orange-ink: #64b0ff;
   --red-ink: #ff6961;
 
   --blue-soft: color-mix(in srgb, var(--blue) 20%, transparent);
@@ -328,7 +329,7 @@ button:disabled, .primary:disabled, .ghost:disabled { opacity: 0.5; cursor: not-
 /* Switch */
 .switch .track { background: var(--surface-input); box-shadow: var(--neu-inset); border: 0; }
 .switch .thumb { background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); transition: transform 0.45s var(--spring); }
-.switch input:checked ~ .track { background: var(--green); box-shadow: none; }
+.switch input:checked ~ .track { background: var(--blue); box-shadow: none; }
 
 /* ============================================================
    FORM CONTROLS — inset wells
@@ -1132,6 +1133,8 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--blue); }
 .toast-icon { width: 30px; height: 30px; border-radius: 10px; --tile: var(--ios-green); }
 .toast.warn .toast-icon { --tile: var(--ios-orange); }
 .toast.error .toast-icon { --tile: var(--ios-red); }
+.toast.toast-reminder { border-color: var(--nav-border); }
+.toast.warn .toast-icon, .toast.toast-reminder .toast-icon { color: var(--blue); background: var(--blue-soft); }
 .toast-title { color: var(--ink); }
 .toast-message { color: var(--ink-2); white-space: pre-line; }
 .toast-close { color: var(--ink-3); background: none; border: 0; }
@@ -1303,3 +1306,5 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--blue); }
 @media (max-width: 900px) {
   .doctors-page .doctor-card-head, .doctors-page .doctor-card-body { flex: none; }
 }
+
+.bell-indicator { background: var(--red); }
