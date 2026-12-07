@@ -1,4 +1,4 @@
-import React,{useEffect,useState,useRef,useCallback,lazy,Suspense,useMemo,useLayoutEffect}from'react';import{createRoot}from'react-dom/client';import{createPortal,flushSync}from'react-dom';import{BrowserRouter,useNavigate,useLocation,Routes,Route,Link,Navigate}from'react-router-dom';import{LayoutDashboard,House,Users,UserRoundCog,CalendarDays,Settings,LogOut,Plus,Search,Menu,X,ShieldCheck,LogIn,UserPlus,Mail,Trash2,Edit3,CheckCircle2,ReceiptText,ClipboardList,Database,Send,Download,Upload,RefreshCw,KeyRound,UserCog,Palette,Sun,Moon,Monitor,Bell,Clock,ChevronDown,ChevronLeft,ChevronRight,FileText,Eye,EyeOff,CornerDownLeft,Sparkles,TrendingUp,Activity,BarChart3,Check,Lock,MoreVertical,MoreHorizontal,ChevronsLeft,Timer,HeartPulse,AlertCircle}from'lucide-react';import{api}from'./api';import{ethiopianDate,ETH_MONTHS,ethWeekday,ethMonthLength,ethPrevMonth,ethNextMonth}from'./ethiopian.js';import'./styles.css';import'./orthoflow.css';import'./ios.css';import'./dashboard.css';import{SettledRing,MonthBars,PulseWave}from'./components/DentalVisuals.jsx';import doctorLogo from './assets/aa-logo.svg';import{ToothIcon}from'./components/ToothIcon.jsx';
+import React,{useEffect,useState,useRef,useCallback,lazy,Suspense,useMemo,useLayoutEffect}from'react';import{createRoot}from'react-dom/client';import{createPortal,flushSync}from'react-dom';import{BrowserRouter,useNavigate,useLocation,Routes,Route,Link,Navigate}from'react-router-dom';import{LayoutDashboard,House,Users,UserRoundCog,CalendarDays,Settings,LogOut,Plus,Search,Menu,X,ShieldCheck,LogIn,UserPlus,Mail,Trash2,Edit3,CheckCircle2,ReceiptText,ClipboardList,Database,Send,Download,Upload,RefreshCw,KeyRound,UserCog,Palette,Sun,Moon,Monitor,Bell,Clock,ChevronDown,ChevronLeft,ChevronRight,FileText,Eye,EyeOff,CornerDownLeft,Sparkles,TrendingUp,Activity,BarChart3,Check,Lock,MoreVertical,MoreHorizontal,ChevronsLeft,Timer,HeartPulse,AlertCircle}from'lucide-react';import{api}from'./api';import{ethiopianDate,ETH_MONTHS,ethWeekday,ethMonthLength,ethPrevMonth,ethNextMonth}from'./ethiopian.js';import'./styles.css';import'./orthoflow.css';import'./ios.css';import'./dashboard.css';import{RhythmCurve,PulseWave}from'./components/DentalVisuals.jsx';import doctorLogo from './assets/aa-logo.svg';import{ToothIcon}from'./components/ToothIcon.jsx';
 const money=n=>`${Number(n||0).toFixed(2)} ETB`;
 const titleCase=v=>String(v||'').replace(/\b[\p{L}]/gu,c=>c.toUpperCase());
 const ethDateSortKey=ethDate=>{const parts=String(ethDate||'').trim().split(/\s+/);if(parts.length<3)return'';const year=Number(parts[parts.length-1]);const day=Number(parts[parts.length-2]);const mi=ETH_MONTHS.indexOf(parts.slice(0,-2).join(' ')||parts[0]);if(!Number.isInteger(year)||!Number.isInteger(day)||mi<0)return'';return`${year}-${String(mi+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`};
@@ -633,6 +633,14 @@ function Dashboard({clinic,doctor}){
   const[calRef,setCalRef]=useState(null);
   const[calDay,setCalDay]=useState(null);
   const[calDayData,setCalDayData]=useState();
+  const[balances,setBalances]=useState([]);
+  const[rhythmMetric,setRhythmMetric]=useState('visits');
+
+  useEffect(()=>{
+    api.get('/patients/balances?q=&from=&to=')
+      .then(r=>setBalances(Array.isArray(r)?r:[]))
+      .catch(()=>{});
+  },[]);
   const go=useTransitionNavigate();
 
   useEffect(()=>{
@@ -666,43 +674,36 @@ function Dashboard({clinic,doctor}){
 
   const recent=d.recent||[];
   const owes=p=>Number(p.balance||0)>0;
-  const settled=recent.filter(p=>!owes(p)).length;
-  const partial=recent.filter(owes).length;
   const pendingClosures=months.filter(m=>m.canClose&&!m.closed);
   // The last 7 Ethiopian months up to this one, with empty months shown as zero.
   // Pagume (the short 13th month) only appears when it had visits.
   const monthCounts=new Map(months.map(m=>[`${m._id.month} ${m._id.year}`,Number(m.count||0)]));
+  const monthIncome=new Map(months.map(m=>[`${m._id.month} ${m._id.year}`,Number(m.income||0)]));
   const currentKey=`${d.ethToday.month} ${d.ethToday.year}`;
   const points=[];
   for(let ref={monthIndex:d.ethToday.monthIndex,year:d.ethToday.year};points.length<7;ref=ethPrevMonth(ref.monthIndex,ref.year)){
     const label=ETH_MONTHS[ref.monthIndex-1];
     const key=`${label} ${ref.year}`;
     if(ref.monthIndex===13&&!monthCounts.get(key))continue;
-    points.unshift({key,label,year:ref.year,value:monthCounts.get(key)||0});
+    points.unshift({key,label,year:ref.year,visits:monthCounts.get(key)||0,income:monthIncome.get(key)||0});
   }
-  const trendTotal=points.reduce((a,p)=>a+p.value,0);
-  const busiest=points.reduce((a,p)=>p.value>(a?.value||0)?p:a,null);
+  const trendTotal=points.reduce((a,p)=>a+p.visits,0);
+  const trendIncome=points.reduce((a,p)=>a+p.income,0);
+  const busiest=points.reduce((a,p)=>p.visits>(a?.visits||0)?p:a,null);
+  const etb=v=>`${Math.round(Number(v||0)).toLocaleString()} ETB`;
+  const owing=balances.filter(owes).sort((x,y)=>Number(y.balance)-Number(x.balance));
+  // Recent visits grouped by day, newest first: Today, Yesterday, then the Ethiopian date.
+  const isoDay=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+  const todayIso=isoDay(new Date());
+  const yesterdayIso=isoDay(new Date(Date.now()-864e5));
+  const visitDays=[];
+  [...recent].sort((x,y)=>String(y.gregDate||'').localeCompare(String(x.gregDate||''))).slice(0,6).forEach(p=>{
+    const k=p.gregDate||p.ethDate||'';
+    let g=visitDays.find(x=>x.key===k);
+    if(!g){g={key:k,label:k===todayIso?'Today':k===yesterdayIso?'Yesterday':(p.ethDate||k).replace(/\s+\d{4}$/,''),rows:[]};visitDays.push(g);}
+    g.rows.push(p);
+  });
 
-  const attentionAll=recent.filter(owes).length+pendingClosures.length;
-  const attention=[
-    ...recent.filter(owes).slice(0,4).map(p=>({
-      key:'p'+(p._id||p.cardNumber),
-      name:p.patientName,
-      meta:`${p.procedure||'Visit'}, ${money(p.balance)} due`,
-      tone:'orange',
-      pill:'Balance due',
-      to:`/patients/edit/${p._id}`
-    })),
-    ...pendingClosures.slice(0,4).map(m=>({
-      key:'m'+m._id.month+m._id.year,
-      name:`${m._id.month} ${m._id.year}`,
-      meta:`${money(m.payable)} ready to pay and close`,
-      tone:'blue',
-      pill:'Close month',
-      to:'/monthly',
-      month:true
-    }))
-  ].slice(0,5);
 
   const calWeekdays=['እሁድ','ሰኞ','ማክሰ','ረቡዕ','ሐሙስ','ዓርብ','ቅዳሜ'];
   const calLen=cal?ethMonthLength(cal.year,cal.monthIndex):30;
@@ -815,93 +816,106 @@ function Dashboard({clinic,doctor}){
       </section>
     </div>
 
-    <div className="dash-row single">
-      <section className="dash-panel flow-panel">
+    <div className="dash-row">
+      <section className="dash-panel visits-panel">
         <header className="dash-panel-head">
           <div>
             <h2>Recent visits</h2>
-            <p className="dph-sub">The last {recent.length||''} patients recorded</p>
+            <p className="dph-sub">Newest first</p>
           </div>
           <button type="button" className="text-btn" onClick={()=>go('/patients')}>All patients <ChevronRight size={15}/></button>
         </header>
-        <div className="flow-body">
-          <div className="flow-ring">
-            <SettledRing settled={settled} partial={partial}>
-              <strong><CountUp value={recent.length}/></strong>
-              <span>recent visits</span>
-            </SettledRing>
-            <div className="ring-legend">
-              <span className="lg tone-green"><i/>Settled <b>{settled}</b></span>
-              <span className="lg tone-orange"><i/>Partly paid <b>{partial}</b></span>
+        {visitDays.length?<div className="visit-days">
+          {visitDays.map(g=><div className="visit-day" key={g.key}>
+            <h3>{g.label}</h3>
+            <div className="visit-group">
+              {g.rows.map(p=>
+                <button type="button" className="visit-row" key={p._id||p.cardNumber} onClick={()=>go(`/patients/edit/${p._id}`)}>
+                  <Avatar name={p.patientName} size={38}/>
+                  <span className="visit-main">
+                    <b>{p.patientName}</b>
+                    <small>{p.procedure||'Visit'}</small>
+                  </span>
+                  <span className="visit-money">
+                    <b>{etb(p.paidAmount)}</b>
+                    {owes(p)?<small className="owed">{etb(p.balance)} owed</small>:<small>Paid in full</small>}
+                  </span>
+                  <ChevronRight size={17} className="card-chevron"/>
+                </button>
+              )}
             </div>
-          </div>
-          <div className="flow-list">
-            {recent.length?recent.slice(0,5).map(p=>
-              <button type="button" className="flow-row" key={p._id||p.cardNumber} onClick={()=>go(`/patients/edit/${p._id}`)}>
-                <span className="flow-time">{(p.ethDate||p.gregDate||'').replace(/\s+\d{4}$/,'')}</span>
-                <span className="flow-name">
-                  <b>{p.patientName}</b>
-                  <small>{[p.cardNumber,p.procedure||'Visit'].filter(Boolean).join(', ')}</small>
-                </span>
-                <Pill tone={owes(p)?'orange':'green'}>{owes(p)?'Partly paid':'Settled'}</Pill>
-              </button>
-            ):<div className="empty-state">
-              <div className="es-icon"><CalendarDays size={21}/></div>
-              <b>No visits yet</b>
-              <p>Record your first patient visit to see it here.</p>
-            </div>}
-          </div>
-        </div>
+          </div>)}
+        </div>:<div className="empty-state">
+          <div className="es-icon"><CalendarDays size={21}/></div>
+          <b>No visits yet</b>
+          <p>Record your first patient visit to see it here.</p>
+        </div>}
       </section>
 
-    </div>
-
-    <div className="dash-row secondary">
-      <section className="dash-panel rhythm-panel">
+      <section className="dash-panel collect-panel">
         <header className="dash-panel-head">
           <div>
-            <h2>Monthly rhythm</h2>
-            <p className="dph-sub">Visits across the last 7 Ethiopian months</p>
+            <h2>To collect</h2>
+            <p className="dph-sub">{owing.length?`${owing.length} patient${owing.length===1?'':'s'} still owe${owing.length===1?'s':''}`:'Nobody owes anything'}</p>
           </div>
-          <div className="rhythm-total">
-            <strong><CountUp value={trendTotal}/></strong>
-            <span>visits</span>
-          </div>
+          <button type="button" className="text-btn" onClick={()=>go('/balances')}>All balances <ChevronRight size={15}/></button>
         </header>
-        <MonthBars points={points} currentKey={currentKey} onSelect={()=>go('/monthly')}/>
-        <footer className="rhythm-foot">
-          {busiest&&busiest.value>0&&<span className="rhythm-chip"><TrendingUp size={14}/> Busiest month: {busiest.label} ({busiest.value})</span>}
-          <button type="button" className="text-btn" onClick={()=>go('/monthly')}>Monthly report <ChevronRight size={15}/></button>
-        </footer>
-      </section>
-
-      <section className="dash-panel attention-panel">
-        <header className="dash-panel-head">
-          <div>
-            <h2>Needs attention</h2>
-            <p className="dph-sub">Balances to collect and months to close</p>
-          </div>
-          {attentionAll>0&&<button type="button" className="attn-link" onClick={()=>go('/balances')} aria-label={`${attentionAll} items, open balances`}>
-            <span className="rail-badge">{attentionAll}</span><ChevronRight size={16}/>
-          </button>}
-        </header>
-        <div className="attention-list">
-          {attention.length?attention.map(item=>
-            <button type="button" className="attention-row" key={item.key} onClick={()=>go(item.to)}>
-              {item.month
-                ?<span className="tile tone-blue attn-tile"><CalendarDays size={18}/></span>
-                :<Avatar name={item.name} size={38}/>}
-              <span className="attention-main">
-                <b>{item.name}</b>
-                <small>{item.meta}</small>
+        <button type="button" className="collect-total" onClick={()=>go('/balances')}>
+          <strong><CountUp value={outstanding} format={birr}/></strong>
+          <span>ETB outstanding</span>
+        </button>
+        {pendingClosures.map(m=>
+          <button type="button" className="collect-close" key={'m'+m._id.month+m._id.year} onClick={()=>go('/monthly')}>
+            <span className="tile tone-blue"><CalendarDays size={18}/></span>
+            <span className="collect-main">
+              <b>{m._id.month} {m._id.year} is ready to close</b>
+              <small>Pay {etb(m.payable)} and close the month</small>
+            </span>
+            <ChevronRight size={17} className="card-chevron"/>
+          </button>
+        )}
+        <div className="collect-list">
+          {owing.slice(0,3).map(p=>
+            <button type="button" className="collect-row" key={p._id} onClick={()=>go('/balances',{state:{pay:p._id}})}>
+              <Avatar name={p.patientName} size={38}/>
+              <span className="collect-main">
+                <b>{p.patientName}</b>
+                <small>{p.procedure||'Treatment'}</small>
               </span>
-              <Pill tone={item.tone}>{item.pill}</Pill>
+              <b className="collect-amount">{etb(p.balance)}</b>
               <ChevronRight size={17} className="card-chevron"/>
             </button>
-          ):<div className="empty-state"><div className="es-icon tone-green"><ShieldCheck size={21}/></div><b>All clear</b><p>No balances or closures need attention.</p></div>}
+          )}
+          {!owing.length&&<div className="empty-state"><div className="es-icon"><ShieldCheck size={21}/></div><b>All settled</b><p>Every balance has been paid.</p></div>}
         </div>
       </section>
     </div>
+
+    <section className="dash-panel rhythm-panel">
+      <header className="dash-panel-head">
+        <div>
+          <h2>Monthly rhythm</h2>
+          <p className="dph-sub">{rhythmMetric==='visits'?'Visits':'Money made'} across the last {points.length} Ethiopian months</p>
+        </div>
+        <div className="seg" role="tablist" aria-label="Rhythm measure">
+          {[['visits','Visits'],['income','Money made']].map(([key,label])=>
+            <button key={key} type="button" role="tab" aria-selected={rhythmMetric===key} className={'seg-btn'+(rhythmMetric===key?' active':'')} onClick={()=>setRhythmMetric(key)}>{label}</button>
+          )}
+        </div>
+      </header>
+      <RhythmCurve
+        key={rhythmMetric}
+        points={points.map(p=>({...p,value:rhythmMetric==='visits'?p.visits:p.income}))}
+        currentKey={currentKey}
+        format={rhythmMetric==='visits'?(v=>String(v)):shortMoney}
+        unit={rhythmMetric==='visits'?'visits':'ETB'}
+        onSelect={()=>go('/monthly')}/>
+      <footer className="rhythm-foot">
+        <span className="rhythm-total"><b>{rhythmMetric==='visits'?trendTotal:etb(trendIncome)}</b> {rhythmMetric==='visits'?`visit${trendTotal===1?'':'s'} in total`:'in total'}</span>
+        {busiest&&<span className="rhythm-chip"><TrendingUp size={14}/> Busiest month: {busiest.label}</span>}
+        <button type="button" className="text-btn" onClick={()=>go('/monthly')}>Monthly report <ChevronRight size={15}/></button>
+      </footer>
+    </section>
 
     <Modal open={!!calDay} onClose={()=>setCalDay(null)}
       title={calDay&&cal?`${calDay} ${cal.month} ${cal.year}`:'Payments'}
@@ -2263,6 +2277,18 @@ function OutstandingBalances(){
   const[payTarget,setPayTarget]=useState(null);
   const[historyTarget,setHistoryTarget]=useState(null);
   const toast=useToast();
+  const loc=useLocation();
+  const nav=useNavigate();
+  const payFromState=useRef(loc.state?.pay||null);
+  useEffect(()=>{
+    const id=payFromState.current;
+    if(!id||!rows.length)return;
+    payFromState.current=null;
+    nav('.',{replace:true,state:null});
+    const patient=rows.find(r=>r._id===id);
+    const treatment=patient?.treatments?.find(t=>Number(t.balance||0)>0);
+    if(patient&&treatment)setPayTarget({patient,treatment});
+  },[rows]);
 
   const load=()=>{
     setBusy(true);

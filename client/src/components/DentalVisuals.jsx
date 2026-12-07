@@ -1,86 +1,69 @@
 import React, { useId } from 'react'
 
 /* ------------------------------------------------------------------
-   Settled ring: recent visits split into fully paid and still owing
-   (Apple Watch-style ring).
+   Monthly rhythm: a smooth curve through the last Ethiopian months.
+   Monotone smoothing, so the line never dips below zero or invents a
+   peak between two months. Dots and labels are HTML so they stay round
+   at any width.
 ------------------------------------------------------------------- */
-export function SettledRing({ settled = 0, partial = 0, children }) {
-  const size = 200
-  const c = size / 2
-  const r = 78
-  const stroke = 18
-  const circ = 2 * Math.PI * r
-  const total = settled + partial
-  const gap = settled && partial ? 4 : 0
-  const arcs = total
-    ? [
-        { key: 'settled', n: settled, tone: 'green' },
-        { key: 'partial', n: partial, tone: 'orange' },
-      ].filter((a) => a.n > 0)
-    : []
-  let offset = 0
-  const drawn = arcs.map((a) => {
-    const len = (a.n / total) * circ
-    const arc = { ...a, start: offset, len: Math.max(0, len - gap) }
-    offset += len
-    return arc
-  })
-
-  return (
-    <div className="cap-ring">
-      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${settled} settled and ${partial} partly paid of ${total} recent visits`}>
-        <circle className="cap-track" cx={c} cy={c} r={r} strokeWidth={stroke} />
-        {drawn.map((a, i) => (
-          <circle
-            key={a.key}
-            className={`cap-seg tone-${a.tone}`}
-            cx={c}
-            cy={c}
-            r={r}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={`${a.len} ${circ}`}
-            strokeDashoffset={-a.start}
-            transform={`rotate(-90 ${c} ${c})`}
-            style={{ '--len': `${a.len}px`, '--circ': `${circ}px`, animationDelay: `${0.15 + i * 0.12}s` }}
-          />
-        ))}
-      </svg>
-      <div className="cap-center">{children}</div>
-    </div>
-  )
+function monotonePath(pts) {
+  const n = pts.length
+  if (n < 2) return ''
+  const dx = [], dy = [], m = []
+  for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1].x - pts[i].x; dy[i] = pts[i + 1].y - pts[i].y; m[i] = dy[i] / dx[i] }
+  const t = [m[0]]
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2
+  t[n - 1] = m[n - 2]
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], h = a * a + b * b
+    if (h > 9) { const k = 3 / Math.sqrt(h); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i] }
+  }
+  let d = `M ${pts[0].x} ${pts[0].y}`
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3
+    d += ` C ${pts[i].x + h} ${pts[i].y + t[i] * h} ${pts[i + 1].x - h} ${pts[i + 1].y - t[i + 1] * h} ${pts[i + 1].x} ${pts[i + 1].y}`
+  }
+  return d
 }
 
-/* ------------------------------------------------------------------
-   Monthly bars: visits per Ethiopian month. Bars cannot invent
-   peaks or dips between months the way a smoothed line does.
-------------------------------------------------------------------- */
-export function MonthBars({ points, currentKey = '', onSelect }) {
+export function RhythmCurve({ points, currentKey = '', format = (v) => v, unit = '', onSelect }) {
+  const W = 1000, H = 220, top = 30, bottom = 16
   const max = Math.max(1, ...points.map((p) => p.value))
+  const step = points.length > 1 ? W / (points.length - 1) : W
+  const pts = points.map((p, i) => ({ ...p, x: i * step, y: top + (1 - p.value / max) * (H - top - bottom) }))
+  const line = monotonePath(pts)
+  const area = line && `${line} L ${W} ${H} L 0 ${H} Z`
   return (
-    <div className="week-bars">
-      <div className="week-bars-plot">
-        {points.map((p, i) => {
-          const pct = p.value ? Math.max(5, (p.value / max) * 100) : 0
-          const cls = ['week-bar-col', p.key === currentKey && 'today', !p.value && 'empty'].filter(Boolean).join(' ')
-          const interactive = onSelect ? {
-            tabIndex: 0,
-            role: 'button',
-            onClick: () => onSelect(p),
-            onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p) } },
-          } : {}
-          return (
-            <div key={p.key} className={cls} aria-label={`${p.label} ${p.year}: ${p.value} visits`} {...interactive}>
-              <span className="week-tip">{p.value} visit{p.value === 1 ? '' : 's'}</span>
-              <div className="week-bar" style={{ height: `${pct}%`, animationDelay: `${0.1 + i * 0.06}s` }} />
-            </div>
-          )
-        })}
-      </div>
-      <div className="week-bars-labels" aria-hidden="true">
-        {points.map((p) => (
-          <span key={p.key} className={p.key === currentKey ? 'today' : ''}>{p.label}</span>
+    <div className="rhythm-curve">
+      <div className="rhythm-plot">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="rhythm-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--blue)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--blue)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[0.25, 0.5, 0.75].map((g) => <line key={g} className="rhythm-grid" x1="0" x2={W} y1={top + g * (H - top - bottom)} y2={top + g * (H - top - bottom)} />)}
+          <path className="rhythm-area" d={area} fill="url(#rhythm-fill)" />
+          <path className="rhythm-line" d={line} pathLength="1" />
+        </svg>
+        {pts.map((p, i) => (
+          <button
+            type="button"
+            key={p.key}
+            className={'rhythm-point' + (p.key === currentKey ? ' current' : '') + (!p.value ? ' zero' : '')}
+            style={{ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%`, animationDelay: `${0.35 + i * 0.05}s` }}
+            onClick={() => onSelect?.(p)}
+            aria-label={`${p.label} ${p.year}: ${format(p.value)}${unit ? ' ' + unit : ''}`}
+          >
+            <span className="rhythm-value">{format(p.value)}</span>
+            <i />
+          </button>
         ))}
+      </div>
+      <div className="rhythm-labels" aria-hidden="true">
+        {points.map((p) => <span key={p.key} className={p.key === currentKey ? 'current' : ''}>{p.label}</span>)}
       </div>
     </div>
   )
