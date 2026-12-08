@@ -77,9 +77,9 @@ select.dash-range:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--blu
 
 /* ---- Panels ---- */
 .dash-row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; }
-.dash-row.secondary { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+
 .dash-row.lead { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.dash-row.single { grid-template-columns: minmax(0, 1fr); }
+
 .dash-panel {
   position: relative;
   display: flex;
@@ -246,7 +246,7 @@ select.dash-range:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--blu
 
 /* ---- Responsive ---- */
 @media (max-width: 1240px) {
-  .dash-row, .dash-row.secondary, .dash-row.lead { grid-template-columns: minmax(0, 1fr); }
+  .dash-row, .dash-row.lead { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
   .dash-hero { flex-direction: column; align-items: stretch; }
